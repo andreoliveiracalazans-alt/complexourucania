@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calendário Epidemiológico 2026 · Complexo Urucânia</title>
+<meta name="description" content="Calendário epidemiológico dinâmico 2026 — semanas, LIRAa, ovitrampas, rotina — ao vivo via Google Sheets.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+/* ── Hero ─────────────────────────────── */
+.cal-hero{background:var(--ink);padding-block:52px 0;color:#EDEFE6;position:relative;overflow:hidden;}
+.cal-hero__bg{position:absolute;inset:0;opacity:.07;background-image:linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px);background-size:32px 32px;}
+.cal-hero__inner{position:relative;z-index:1;padding-bottom:32px;}
+.cal-hero h1{font-size:clamp(2rem,4vw,3rem);font-family:var(--font-display);font-weight:700;margin:0 0 10px;color:#fff;}
+.cal-hero p{color:#C8D6CF;margin:0 0 6px;max-width:60ch;}
+
+/* ── Today panel ──────────────────────── */
+.today-bar{background:var(--paper-rai);border-bottom:2px solid var(--line);padding-block:20px;}
+.today-inner{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px 32px;align-items:start;}
+.today-block dt{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px;}
+.today-block dd{font-family:var(--font-display);font-weight:700;font-size:1.5rem;margin:0;line-height:1.1;}
+.today-block dd small{font-size:.85rem;font-weight:500;color:var(--muted);display:block;margin-top:2px;}
+.next-event{background:linear-gradient(135deg,rgba(220,38,38,.08),rgba(220,38,38,.03));border:1px solid rgba(220,38,38,.2);border-radius:12px;padding:14px 16px;}
+.next-event dt{color:rgba(220,38,38,.7);}
+.next-event dd{color:#DC2626;font-size:1.1rem;}
+
+/* ── Sheets status ────────────────────── */
+.sheets-pill{display:inline-flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:.73rem;font-weight:600;padding:4px 11px;border-radius:999px;margin-top:12px;}
+.sheets-pill--off{background:rgba(255,255,255,.07);color:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.1);}
+.sheets-pill--load{background:rgba(255,200,0,.15);color:#FCD34D;border:1px solid rgba(255,200,0,.2);animation:blink 1.2s ease infinite;}
+.sheets-pill--ok{background:rgba(34,197,94,.15);color:#4ADE80;border:1px solid rgba(34,197,94,.2);}
+.sheets-pill--err{background:rgba(248,113,113,.15);color:#FCA5A5;border:1px solid rgba(248,113,113,.2);}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.4;}}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0;}
+
+/* ── Filters ──────────────────────────── */
+.cal-toolbar{padding-block:18px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+.view-pills{display:flex;gap:7px;flex-wrap:wrap;}
+.vpill{font-family:var(--font-mono);font-size:.78rem;font-weight:600;padding:7px 14px;border-radius:999px;border:1.5px solid var(--line);color:var(--muted);cursor:pointer;transition:all .18s;background:var(--paper-rai);}
+.vpill:hover{border-color:var(--carimbo);color:var(--ink);}
+.vpill.is-on{background:var(--ink);border-color:var(--ink);color:#fff;}
+.cal-legend{display:flex;gap:12px;flex-wrap:wrap;margin-left:auto;}
+.leg-item{display:flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:.72rem;font-weight:600;}
+.leg-dot{width:10px;height:10px;border-radius:3px;}
+
+/* ── Grid de semanas ──────────────────── */
+.cal-wrap{padding-block:28px 72px;}
+.cal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;}
+.se-card{border-radius:10px;border:1px solid var(--line);padding:12px 13px;position:relative;cursor:pointer;transition:transform .18s,box-shadow .18s,border-color .18s;background:var(--paper-rai);}
+.se-card:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.12);}
+.se-card.is-current{border-color:#2A3F8F;border-width:2px;box-shadow:0 0 0 3px rgba(42,63,143,.15);}
+.se-card.is-past{opacity:.55;}
+.se-card__num{font-family:var(--font-mono);font-weight:700;font-size:1rem;margin:0 0 4px;color:var(--ink);}
+.se-card__dates{font-family:var(--font-mono);font-size:.68rem;color:var(--muted);}
+.se-card__ativ{font-size:.78rem;font-weight:600;margin-top:7px;line-height:1.35;}
+.se-card__tipo{font-family:var(--font-mono);font-size:.62rem;font-weight:600;padding:2px 7px;border-radius:999px;display:inline-block;margin-top:5px;letter-spacing:.04em;}
+.current-badge{position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:#2A3F8F;box-shadow:0 0 0 3px rgba(42,63,143,.25);}
+
+/* Tipo colors */
+.tipo--LIRAa .se-card__ativ{color:#DC2626;}
+.tipo--LIRAa .se-card__tipo{background:#FEE2E2;color:#DC2626;}
+.tipo--LIRAa{border-top:3px solid #DC2626 !important;}
+.tipo--Ovitrampa .se-card__ativ{color:#7C3AED;}
+.tipo--Ovitrampa .se-card__tipo{background:#EDE9FE;color:#7C3AED;}
+.tipo--Ovitrampa{border-top:3px solid #7C3AED !important;}
+.tipo--Especial .se-card__ativ{color:#0369A1;}
+.tipo--Especial .se-card__tipo{background:#E0F2FE;color:#0369A1;}
+.tipo--Especial{border-top:3px solid #0369A1 !important;}
+.tipo--Rotina .se-card__tipo{background:#DCFCE7;color:#166534;}
+
+/* ── Detail modal ─────────────────────── */
+.se-modal{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;padding:20px;}
+.se-modal.is-open{display:flex;}
+.se-modal__bd{position:absolute;inset:0;background:rgba(10,18,16,.5);backdrop-filter:blur(3px);}
+.se-modal__box{position:relative;width:min(520px,100%);background:var(--paper);border-radius:18px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35);animation:pop .22s ease both;}
+@keyframes pop{from{opacity:0;transform:scale(.95);}to{opacity:1;transform:scale(1);}}
+.se-modal__top{background:var(--ink);color:#fff;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;}
+.se-modal__title{font-family:var(--font-display);font-weight:700;font-size:1.1rem;}
+.se-modal__close{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
+.se-modal__close:hover{background:rgba(255,255,255,.14);}
+.se-modal__body{padding:22px;}
+.se-info{display:grid;grid-template-columns:1fr 1fr;gap:14px 24px;margin-bottom:18px;}
+.se-info dt{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:3px;}
+.se-info dd{font-weight:600;font-size:.97rem;margin:0;}
+.se-detalhe{font-size:.93rem;color:var(--muted);line-height:1.6;padding:14px;background:rgba(0,0,0,.03);border-radius:8px;}
+
+/* ── Loading skeleton ─────────────────── */
+.ske{border-radius:8px;background:linear-gradient(90deg,#e8e8e0 25%,#f0f0e8 50%,#e8e8e0 75%);background-size:400% 100%;animation:shim 1.4s ease infinite;}
+@keyframes shim{0%{background-position:200% 0;}100%{background-position:-200% 0;}}
+
+@media(max-width:640px){.cal-grid{grid-template-columns:repeat(2,1fr);}}
+</style>
+</head>
+<body>
+
+<a class="skip-link" href="#calendario">Pular para o calendário</a>
+
+<!-- NAV -->
+<header class="nav" id="nav">
+  <div class="nav__inner wrap">
+    <a href="index.html" class="nav__brand">
+      <span class="nav__brand-mark"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="20" cy="20" r="10.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.5 2.5"/></svg></span>
+      <span class="nav__brand-text">Complexo Urucânia<small>Calendário Epidemiológico 2026</small></span>
+    </a>
+    <nav class="nav__links"><a href="agentes.html">Agentes</a><a href="cursos.html">Cursos</a><a href="index.html">← Portal</a></nav>
+    <button class="nav__toggle" id="navToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="navMobile">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+  <div class="nav__mobile" id="navMobile">
+    <a href="agentes.html">Agentes</a><a href="cursos.html">Cursos</a><a href="index.html">← Portal</a>
+  </div>
+</header>
+
+<!-- HERO -->
+<section class="cal-hero">
+  <div class="cal-hero__bg" aria-hidden="true"></div>
+  <div class="wrap cal-hero__inner">
+    <a href="index.html" style="display:inline-flex;align-items:center;gap:7px;font-family:var(--font-mono);font-size:.78rem;color:rgba(255,255,255,.5);margin-bottom:14px;">
+      <svg viewBox="0 0 24 24" width="13" height="13"><path d="M19 12H5M5 12l7-7M5 12l7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Portal
+    </a>
+    <p class="eyebrow reveal" style="color:#86EFAC;">Vigilância em Saúde Ambiental · CAP 5.3</p>
+    <h1 class="reveal">Calendário Epidemiológico 2026</h1>
+    <p class="reveal">Semanas epidemiológicas, rodadas LIRAa, ciclos de ovitrampa e rotina de campo — com destaque para a semana atual.</p>
+    <span class="sheets-pill sheets-pill--off" id="calBadge"><span class="dot"></span><span id="calBadgeText">Carregando…</span></span>
+  </div>
+</section>
+
+<!-- HOJE -->
+<section class="today-bar">
+  <div class="wrap today-inner">
+    <dl class="today-block">
+      <dt>Hoje</dt>
+      <dd id="todayDate">—</dd>
+    </dl>
+    <dl class="today-block">
+      <dt>Semana Epidemiológica</dt>
+      <dd id="todaySE">—<small id="todaySEDates"></small></dd>
+    </dl>
+    <dl class="today-block">
+      <dt>Atividade desta semana</dt>
+      <dd id="todayAtiv" style="font-size:1rem;">—<small id="todayTipo"></small></dd>
+    </dl>
+    <dl class="today-block next-event">
+      <dt>Próximo evento especial</dt>
+      <dd id="nextEvent" style="font-size:1rem;">—<small id="nextEventDates"></small></dd>
+    </dl>
+  </div>
+</section>
+
+<!-- TOOLBAR -->
+<div class="wrap">
+  <div class="cal-toolbar">
+    <div class="view-pills" role="group" aria-label="Filtrar por tipo">
+      <button class="vpill is-on" data-tipo="all">Todas (52)</button>
+      <button class="vpill" data-tipo="LIRAa">LIRAa</button>
+      <button class="vpill" data-tipo="Ovitrampa">Ovitrampa</button>
+      <button class="vpill" data-tipo="Especial">Especial</button>
+      <button class="vpill" data-tipo="Rotina">Rotina</button>
+    </div>
+    <div class="cal-legend">
+      <span class="leg-item"><span class="leg-dot" style="background:#DC2626;"></span>LIRAa</span>
+      <span class="leg-item"><span class="leg-dot" style="background:#7C3AED;"></span>Ovitrampa</span>
+      <span class="leg-item"><span class="leg-dot" style="background:#0369A1;"></span>Especial</span>
+      <span class="leg-item"><span class="leg-dot" style="background:#166534;"></span>Rotina</span>
+    </div>
+  </div>
+</div>
+
+<!-- CALENDAR GRID -->
+<main id="calendario" class="cal-wrap">
+  <div class="wrap">
+    <div class="cal-grid" id="calGrid"></div>
+  </div>
+</main>
+
+<!-- SE DETAIL MODAL -->
+<div class="se-modal" id="seModal" aria-hidden="true">
+  <div class="se-modal__bd" id="seBd"></div>
+  <div class="se-modal__box" role="dialog" aria-modal="true" aria-labelledby="seTitle">
+    <div class="se-modal__top">
+      <span class="se-modal__title" id="seTitle">SE —</span>
+      <button class="se-modal__close" id="seClose" aria-label="Fechar">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="se-modal__body" id="seBody"></div>
+  </div>
+</div>
+
+<button class="back-to-top" id="backToTop" aria-label="Voltar ao topo" hidden>
+  <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</button>
+
+<script src="js/script.js"></script>
+<script>
+/* ================================================================
+   CALENDÁRIO EPIDEMIOLÓGICO 2026 — COMPLEXO URUCÂNIA
+   SE 1 inicia em 04/01/2026 (primeiro domingo do ano)
+   ================================================================ */
+
+const SE1_START = new Date(2026, 0, 4); // 4 de janeiro de 2026
+
+/* Dados-semente — substituídos pelos do Google Sheets quando configurado */
+const SEED_CAL = [
+  {se:1,  ativ:"Instalação Ovitrampas",     tipo:"Ovitrampa", det:"Início do ciclo anual de ovitrampas — instalação nas residências do território."},
+  {se:2,  ativ:"Coleta Ovitrampas",         tipo:"Ovitrampa", det:"1ª coleta do ano — retirar paletas e enviar ao laboratório para análise."},
+  {se:9,  ativ:"Coleta Ovitrampas",         tipo:"Ovitrampa", det:"Coleta pré-LIRAa 1ª rodada — retirar paletas e enviar ao laboratório."},
+  {se:10, ativ:"LIRAa 1ª Rodada",           tipo:"LIRAa",     det:"Levantamento Rápido de Índice Aedes aegypti — 1ª Rodada 2026. Dias de campo: 09 a 13/03."},
+  {se:11, ativ:"Coleta Ovitrampas",         tipo:"Ovitrampa", det:"Coleta pós-LIRAa 1ª rodada."},
+  {se:17, ativ:"Coleta Ovitrampas",         tipo:"Ovitrampa", det:"Coleta pré-LIRAa 2ª rodada."},
+  {se:18, ativ:"LIRAa 2ª Rodada",           tipo:"LIRAa",     det:"Levantamento Rápido de Índice Aedes aegypti — 2ª Rodada 2026. Dias de campo: 04 a 08/05."},
+  {se:19, ativ:"Coleta Ovitrampas",         tipo:"Ovitrampa", det:"Coleta pós-LIRAa 2ª rodada."},
+  {se:20, ativ:"SVS na Rua — Junho",        tipo:"Especial",  det:"Mês da Saúde — intensificação das ações nas comunidades do Complexo Urucânia."},
+  {se:24, ativ:"Pontos Estratégicos",       tipo:"Especial",  det:"Atenção a pontos estratégicos durante as festas juninas — comércios e eventos."},
+  {se:44, ativ:"Coleta Ovitrampas",         tipo:"Ovitrampa", det:"Coleta pré-LIRAa 3ª rodada."},
+  {se:45, ativ:"LIRAa 3ª Rodada",           tipo:"LIRAa",     det:"Levantamento Rápido de Índice Aedes aegypti — 3ª Rodada 2026. Dias de campo: 09 a 13/11."},
+  {se:46, ativ:"Coleta Ovitrampas",         tipo:"Ovitrampa", det:"Coleta pós-LIRAa 3ª rodada."},
+  {se:48, ativ:"Consciência Negra",         tipo:"Especial",  det:"Mês da Consciência Negra — ações integradas com comunidades do território."},
+  {se:52, ativ:"Retirada Ovitrampas",       tipo:"Ovitrampa", det:"Encerramento do ciclo anual — retirada e limpeza das EDLs e ovitrampas."},
+];
+
+/* Build full 52-week calendar */
+function buildCalData(overrides=[]) {
+  const map = {};
+  SEED_CAL.forEach(e=>{ map[e.se]=e; });
+  overrides.forEach(e=>{ if(e.se) map[e.se]=e; });
+  const weeks = [];
+  for(let se=1;se<=52;se++){
+    const start = new Date(SE1_START);
+    start.setDate(SE1_START.getDate()+(se-1)*7);
+    const end = new Date(start);
+    end.setDate(start.getDate()+6);
+    const ev = map[se]||{se,ativ:"Ciclo de Rotina",tipo:"Rotina",det:"Visitas domiciliares, pesquisa larvária, orientação à população e registro de campo."};
+    weeks.push({...ev, start, end});
+  }
+  return weeks;
+}
+
+/* Current SE from today */
+function currentSE(today) {
+  const ms = today - SE1_START;
+  if(ms < 0) return null;
+  const se = Math.floor(ms/(7*24*60*60*1000))+1;
+  return se>=1&&se<=52 ? se : null;
+}
+
+function fmtDate(d){
+  return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
+}
+function fmtDateFull(d){
+  return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"long",year:"numeric"});
+}
+
+let CAL_DATA = buildCalData();
+let ACTIVE_TIPO = "all";
+
+/* ── Render today panel ── */
+function renderToday(){
+  const today = new Date();
+  const se = currentSE(today);
+  document.getElementById("todayDate").textContent = today.toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long",year:"numeric"});
+  if(se){
+    const week = CAL_DATA[se-1];
+    document.getElementById("todaySE").innerHTML = `SE&nbsp;${se}<small>${fmtDate(week.start)}&nbsp;a&nbsp;${fmtDate(week.end)}</small>`;
+    document.getElementById("todayAtiv").innerHTML = `${week.ativ}<small>${week.tipo}</small>`;
+  } else {
+    document.getElementById("todaySE").textContent="Fora do calendário 2026";
+  }
+  /* next special event */
+  const todaySE = se||0;
+  const next = CAL_DATA.find(w=>w.se>todaySE&&w.tipo!=="Rotina");
+  if(next){
+    document.getElementById("nextEvent").innerHTML=`SE ${next.se} — ${next.ativ}<small>${fmtDate(next.start)} a ${fmtDate(next.end)}</small>`;
+  }
+}
+
+/* ── Render grid ── */
+function renderGrid(data, tipo){
+  const today = new Date();
+  const se = currentSE(today)||0;
+  const grid = document.getElementById("calGrid");
+  const filtered = tipo==="all"?data:data.filter(w=>w.tipo===tipo);
+  grid.innerHTML = filtered.map(w=>{
+    const isPast = w.se < se;
+    const isCur  = w.se === se;
+    return `<div class="se-card tipo--${w.tipo}${isCur?" is-current":""}${isPast?" is-past":""}" data-se="${w.se}" tabindex="0" role="button" aria-label="SE ${w.se}: ${w.ativ}">
+      ${isCur?`<div class="current-badge" title="Semana atual"></div>`:""}
+      <div class="se-card__num">SE ${w.se}</div>
+      <div class="se-card__dates">${fmtDate(w.start)} – ${fmtDate(w.end)}</div>
+      <div class="se-card__ativ">${w.ativ}</div>
+      <span class="se-card__tipo">${w.tipo}</span>
+    </div>`;
+  }).join("");
+
+  grid.querySelectorAll(".se-card").forEach(c=>{
+    c.addEventListener("click",()=>openSE(+c.dataset.se));
+    c.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")openSE(+c.dataset.se);});
+    c.classList.add("reveal");
+    setTimeout(()=>c.classList.add("is-visible"),0);
+  });
+}
+
+/* ── SE detail modal ── */
+function openSE(se){
+  const w = CAL_DATA[se-1]; if(!w) return;
+  const today=new Date();
+  const cur=currentSE(today);
+  const isCur=se===cur;
+  const isPast=se<(cur||0);
+  document.getElementById("seTitle").textContent=`SE ${se} — ${w.ativ}`;
+  document.getElementById("seBody").innerHTML=`
+    ${isCur?`<div style="background:rgba(42,63,143,.1);border:1px solid rgba(42,63,143,.25);border-radius:8px;padding:10px 14px;font-size:.85rem;font-weight:600;color:#2A3F8F;margin-bottom:16px;">📍 Você está aqui — esta é a semana atual</div>`:""}
+    <dl class="se-info">
+      <div><dt>Semana</dt><dd>SE ${se}</dd></div>
+      <div><dt>Status</dt><dd>${isCur?"✅ Semana atual":isPast?"⬅ Passada":"⏭ Futura"}</dd></div>
+      <div><dt>Início (Domingo)</dt><dd>${fmtDateFull(w.start)}</dd></div>
+      <div><dt>Fim (Sábado)</dt><dd>${fmtDateFull(w.end)}</dd></div>
+      <div><dt>Atividade</dt><dd>${w.ativ}</dd></div>
+      <div><dt>Tipo</dt><dd>${w.tipo}</dd></div>
+    </dl>
+    <div class="se-detalhe">${w.det}</div>
+    ${w.tipo==="LIRAa"?`
+    <div style="margin-top:14px;background:#FEE2E2;border:1px solid #FECACA;border-radius:8px;padding:12px 14px;font-size:.85rem;color:#DC2626;font-weight:600;">
+      🔴 Semana de LIRAa — dias de campo: segunda a sexta (${fmtDate(new Date(w.start.getTime()+86400000))} a ${fmtDate(new Date(w.start.getTime()+5*86400000))})
+    </div>`:""}
+  `;
+  const m=document.getElementById("seModal");
+  m.classList.add("is-open"); m.setAttribute("aria-hidden","false");
+  document.body.style.overflow="hidden";
+  document.getElementById("seClose").focus();
+}
+function closeSE(){
+  const m=document.getElementById("seModal");
+  m.classList.remove("is-open"); m.setAttribute("aria-hidden","true");
+  document.body.style.overflow="";
+}
+document.getElementById("seClose").addEventListener("click",closeSE);
+document.getElementById("seBd").addEventListener("click",closeSE);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSE();});
+
+/* ── Filters ── */
+document.querySelectorAll(".vpill[data-tipo]").forEach(p=>{
+  p.addEventListener("click",()=>{
+    document.querySelectorAll(".vpill[data-tipo]").forEach(x=>x.classList.remove("is-on"));
+    p.classList.add("is-on");
+    ACTIVE_TIPO=p.dataset.tipo;
+    renderGrid(CAL_DATA,ACTIVE_TIPO);
+  });
+});
+
+/* ── Google Sheets integration ── */
+/* ================================================================
+   ★  CONFIGURAÇÃO DO GOOGLE SHEETS
+   Cole o ID da sua planilha entre as aspas abaixo.
+   O mesmo ID usado em agentes.html e cursos.html.
+   ================================================================ */
+const SHEET_ID = "";  // ← ID da planilha Complexo Urucânia
+
+function setBadge(state,msg){
+  const b=document.getElementById("calBadge");
+  b.className="sheets-pill sheets-pill--"+state;
+  document.getElementById("calBadgeText").textContent=msg;
+}
+
+async function carregarCalSheets(){
+  if(!SHEET_ID){ setBadge("off","Dados locais — conecte o Google Sheets em agentes.html"); return; }
+  setBadge("load","Carregando do Google Sheets…");
+  try{
+    const url=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent("Calendário 2026")}`;
+    const r=await fetch(url);
+    if(!r.ok) throw new Error("HTTP "+r.status+" — verifique se a planilha está publicada");
+    const text=await r.text();
+    if(text.trim().startsWith("<")) throw new Error("Planilha não publicada ou aba não encontrada");
+    const lines=text.trim().split(/\r?\n/).filter(l=>l.trim());
+    if(lines.length<2) throw new Error("Aba vazia");
+    const headers=csvLine(lines[0]);
+    const overrides=lines.slice(1).map(l=>{
+      const vals=csvLine(l);
+      const obj={};
+      headers.forEach((h,i)=>{obj[h.trim()]=(vals[i]||"").trim();});
+      const se=parseInt(obj["SE"]);
+      if(!se||isNaN(se)) return null;
+      return {se, ativ:obj["Atividade"]||"", tipo:obj["Tipo"]||"Rotina", det:obj["Detalhes / Observação"]||obj["Observação"]||""};
+    }).filter(Boolean);
+    CAL_DATA=buildCalData(overrides);
+    setBadge("ok","Google Sheets ativo — Calendário 2026 carregado");
+    renderToday(); renderGrid(CAL_DATA,ACTIVE_TIPO);
+  }catch(e){
+    setBadge("err","Erro: "+e.message+" — usando dados locais");
+  }
+}
+
+function csvLine(line){
+  const res=[];let cur="";let inQ=false;
+  for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){if(inQ&&line[i+1]==='"'){cur+='"';i++;}else inQ=!inQ;}else if(c===','&&!inQ){res.push(cur);cur="";}else cur+=c;}
+  res.push(cur);return res;
+}
+
+/* ── INIT ── */
+renderToday();
+renderGrid(CAL_DATA, ACTIVE_TIPO);
+carregarCalSheets();
+</script>
+</body>
+</html>

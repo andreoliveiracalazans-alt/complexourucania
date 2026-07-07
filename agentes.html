@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Busca de Agentes · Complexo Urucânia</title>
+<meta name="description" content="Consulta de agentes, territórios, quarteirões, EDLs e ovitrampas — Complexo Urucânia · CAP 5.3 · Zona Oeste do Rio de Janeiro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+/* ── Hero ────────────────────────────────── */
+.srch-hero{background:var(--ink);padding-block:52px 0;color:#EDEFE6;position:relative;overflow:hidden;}
+.srch-hero__bg{position:absolute;inset:0;opacity:.07;background-image:linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px);background-size:32px 32px;}
+.srch-hero__inner{position:relative;z-index:1;padding-bottom:32px;}
+.srch-hero h1{font-size:clamp(1.9rem,4vw,3rem);line-height:1.12;margin:0 0 10px;color:#fff;}
+.srch-hero p{color:#C8D6CF;font-size:1.02rem;margin:0 0 10px;max-width:60ch;}
+
+/* ── Sheets status bar ────────────────────── */
+.sheets-bar{display:flex;align-items:center;gap:10px;padding:10px 0 0;flex-wrap:wrap;}
+.sheets-badge{display:inline-flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:.75rem;font-weight:600;padding:5px 12px;border-radius:999px;letter-spacing:.04em;}
+.sheets-badge--off{background:rgba(255,255,255,.08);color:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.12);}
+.sheets-badge--loading{background:rgba(255,200,0,.15);color:#FCD34D;border:1px solid rgba(255,200,0,.25);animation:pulse 1.2s ease infinite;}
+.sheets-badge--ok{background:rgba(34,197,94,.15);color:#4ADE80;border:1px solid rgba(34,197,94,.25);}
+.sheets-badge--err{background:rgba(248,113,113,.15);color:#FCA5A5;border:1px solid rgba(248,113,113,.25);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.5;}}
+.sheets-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex-shrink:0;}
+
+/* ── Sticky bar ────────────────────────────── */
+.srch-bar-wrap{background:var(--ink-soft);border-top:1px solid rgba(255,255,255,.1);padding-block:18px;position:sticky;top:57px;z-index:50;backdrop-filter:blur(8px);}
+.srch-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+.srch-input-wrap{flex:1 1 280px;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.09);border:1.5px solid rgba(255,255,255,.18);border-radius:999px;padding:10px 18px;}
+.srch-input-wrap svg{width:17px;height:17px;color:rgba(255,255,255,.45);flex-shrink:0;}
+.srch-input-wrap input{background:transparent;border:0;outline:0;color:#fff;font:inherit;font-size:.95rem;width:100%;}
+.srch-input-wrap input::placeholder{color:rgba(255,255,255,.35);}
+.srch-chips{display:flex;gap:7px;flex-wrap:wrap;}
+.chip{font-family:var(--font-mono);font-size:.78rem;font-weight:600;padding:7px 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,.2);color:rgba(255,255,255,.6);background:transparent;cursor:pointer;transition:all .18s ease;}
+.chip:hover{border-color:rgba(255,255,255,.5);color:#fff;}
+.chip.is-on{background:#fff;border-color:#fff;color:var(--ink);}
+.srch-count{font-family:var(--font-mono);font-size:.8rem;color:rgba(255,255,255,.45);padding:7px 0;white-space:nowrap;}
+
+/* ── Stats bar ─────────────────────────────── */
+.stats-bar{background:var(--paper-rai);border-bottom:1px solid var(--line);padding-block:16px;}
+.stats-inner{display:flex;gap:28px;flex-wrap:wrap;align-items:center;}
+.stat-item b{font-family:var(--font-mono);font-size:1.35rem;font-weight:700;color:var(--ink);display:block;}
+.stat-item span{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;}
+
+/* ── Grid ──────────────────────────────────── */
+.agentes-wrap{padding-block:32px 68px;}
+.agentes-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;}
+.no-results{text-align:center;padding:56px 0;color:var(--muted);}
+.no-results svg{width:44px;height:44px;margin:0 auto 14px;opacity:.28;display:block;}
+
+/* ── Agent card ────────────────────────────── */
+.ag-card{background:var(--paper-rai);border:1px solid var(--line);border-radius:16px;overflow:hidden;transition:box-shadow .22s,transform .22s;cursor:pointer;}
+.ag-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-sm);}
+.ag-card__head{padding:16px 18px 12px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:flex-start;}
+.ag-avatar{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-size:1.1rem;color:#fff;flex-shrink:0;}
+.ag-card__name{font-family:var(--font-display);font-weight:700;font-size:1rem;line-height:1.3;margin:0 0 2px;}
+.ag-card__mat{font-family:var(--font-mono);font-size:.76rem;color:var(--muted);}
+.ag-card__body{padding:12px 18px;}
+.ag-meta{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;margin-bottom:12px;}
+.ag-meta dt{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:1px;}
+.ag-meta dd{font-size:.88rem;font-weight:600;margin:0;}
+.ag-tags{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px;}
+.ag-tag{font-family:var(--font-mono);font-size:.7rem;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);}
+.ag-tag--qdr{border-color:#7C3AED;color:#7C3AED;background:rgba(124,58,237,.07);}
+.ag-tag--ovi{border-color:#2A3F8F;color:#2A3F8F;background:rgba(42,63,143,.07);}
+.ag-tag--edl{border-color:#166434;color:#166434;background:rgba(22,100,52,.07);}
+.ag-tag--ter{border-color:#92400E;color:#92400E;background:rgba(146,64,14,.07);}
+.ag-card__footer{padding:0 18px 14px;display:flex;justify-content:flex-end;}
+.ag-btn{font-size:.8rem;font-weight:600;color:var(--carimbo);display:inline-flex;align-items:center;gap:5px;}
+.ag-btn svg{width:13px;height:13px;}
+
+/* ── Detail panel (slide-in) ──────────────── */
+.ag-modal{position:fixed;inset:0;z-index:200;display:none;align-items:flex-start;justify-content:flex-end;}
+.ag-modal.is-open{display:flex;}
+.ag-modal__backdrop{position:absolute;inset:0;background:rgba(10,18,16,.5);backdrop-filter:blur(2px);}
+.ag-modal__panel{position:relative;width:min(720px,100%);height:100vh;background:var(--paper);overflow-y:auto;box-shadow:-20px 0 60px rgba(0,0,0,.3);display:flex;flex-direction:column;animation:slideIn .26s cubic-bezier(.2,.8,.2,1) both;}
+@keyframes slideIn{from{transform:translateX(100%);}to{transform:translateX(0);}}
+.ag-panel__bar{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;background:var(--ink);color:#fff;position:sticky;top:0;z-index:10;gap:12px;}
+.ag-panel__bar-name{font-family:var(--font-display);font-weight:700;font-size:1.08rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ag-panel__close{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.ag-panel__close:hover{background:rgba(255,255,255,.14);}
+.ag-panel__close svg{width:17px;height:17px;}
+.ag-panel__body{padding:24px 22px;flex:1;}
+.ag-unidade-badge{display:inline-flex;align-items:center;gap:7px;font-size:.84rem;font-weight:600;padding:7px 13px;border-radius:8px;margin-bottom:16px;}
+.ag-unidade-badge--lenice{background:rgba(42,63,143,.1);color:#2A3F8F;}
+.ag-unidade-badge--lourenco{background:rgba(22,100,52,.1);color:#166434;}
+.ag-unidade-badge--decio{background:rgba(146,64,14,.1);color:#92400E;}
+.ag-section{margin-bottom:26px;}
+.ag-section h3{font-family:var(--font-mono);font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 12px;padding-bottom:7px;border-bottom:1px solid var(--line);}
+.ag-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px 22px;}
+.ag-field dt{font-size:.76rem;font-weight:600;color:var(--muted);margin-bottom:2px;font-family:var(--font-mono);letter-spacing:.06em;text-transform:uppercase;}
+.ag-field dd{font-size:.95rem;font-weight:600;margin:0;}
+.ag-table{width:100%;border-collapse:collapse;font-size:.83rem;}
+.ag-table th{text-align:left;font-family:var(--font-mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:5px 8px;border-bottom:2px solid var(--line);}
+.ag-table td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top;}
+.ag-table tr:last-child td{border-bottom:0;}
+.ag-table tr:hover td{background:rgba(0,0,0,.025);}
+.ag-table tfoot td{font-weight:700;background:rgba(0,0,0,.03);border-top:2px solid var(--line);}
+.ag-empty{color:var(--muted);font-size:.88rem;padding:12px;background:rgba(0,0,0,.03);border-radius:8px;text-align:center;}
+.ag-totals-row{font-family:var(--font-mono);font-size:.78rem;}
+.scroll-hint{font-size:.76rem;color:var(--muted);margin-bottom:6px;font-family:var(--font-mono);}
+.table-wrap{overflow-x:auto;}
+
+/* ── Config banner ─────────────────────────── */
+
+@media(max-width:640px){
+  .ag-modal__panel{width:100%;height:92vh;position:fixed;bottom:0;top:auto;border-radius:18px 18px 0 0;animation:slideUp .26s cubic-bezier(.2,.8,.2,1) both;}
+  @keyframes slideUp{from{transform:translateY(100%);}to{transform:translateY(0);}}
+  .ag-fields{grid-template-columns:1fr;}
+  .srch-bar{flex-direction:column;align-items:stretch;}
+}
+</style>
+</head>
+<body>
+
+<a class="skip-link" href="#resultados">Pular para os resultados</a>
+
+<!-- NAV -->
+<header class="nav" id="nav">
+  <div class="nav__inner wrap">
+    <a href="index.html" class="nav__brand">
+      <span class="nav__brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="20" cy="20" r="10.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.5 2.5"/></svg>
+      </span>
+      <span class="nav__brand-text">Complexo Urucânia<small>Busca de Agentes · CAP 5.3</small></span>
+    </a>
+    <nav class="nav__links" aria-label="Navegação">
+      <a href="lenice.html">CF Lenice</a>
+      <a href="lourenco.html">CF Lourenço</a>
+      <a href="decio.html">CMS Décio</a>
+      <a href="index.html">← Portal</a>
+    </nav>
+    <button class="nav__toggle" id="navToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="navMobile">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+  <div class="nav__mobile" id="navMobile">
+    <a href="lenice.html">CF Lenice</a>
+    <a href="lourenco.html">CF Lourenço</a>
+    <a href="decio.html">CMS Décio</a>
+    <a href="index.html">← Voltar ao Portal</a>
+  </div>
+</header>
+
+<section class="srch-hero">
+  <div class="srch-hero__bg" aria-hidden="true"></div>
+  <div class="wrap srch-hero__inner">
+    <a href="index.html" style="display:inline-flex;align-items:center;gap:7px;font-family:var(--font-mono);font-size:.78rem;color:rgba(255,255,255,.5);margin-bottom:16px;">
+      <svg viewBox="0 0 24 24" width="13" height="13"><path d="M19 12H5M5 12l7-7M5 12l7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Portal
+    </a>
+    <p class="eyebrow reveal" style="color:#86EFAC;">Consulta de campo · CAP 5.3</p>
+    <h1 class="reveal">Busca de Agentes</h1>
+    <p class="reveal">Pesquise por nome, matrícula, território, quadra, equipe, EDL ou ovitrampa. Dados ao vivo via Google Sheets.</p>
+    <div class="sheets-bar reveal" id="sheetsBadgeWrap">
+      <span class="sheets-badge sheets-badge--off" id="sheetsBadge">
+        <span class="sheets-dot"></span>
+        <span id="sheetsBadgeText">Google Sheets não configurado — usando dados locais</span>
+      </span>
+
+    </div>
+  </div>
+</section>
+
+<!-- STICKY SEARCH -->
+<div class="srch-bar-wrap">
+  <div class="wrap srch-bar">
+    <label class="srch-input-wrap">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input type="text" id="searchInput" placeholder="Nome, matrícula, quadra, equipe, EDL, ovitrampa, rua, responsável…" aria-label="Buscar" autocomplete="off">
+    </label>
+    <div class="srch-chips" role="group" aria-label="Filtrar por unidade">
+      <button class="chip is-on" data-unit="all">Todas</button>
+      <button class="chip" data-unit="lenice">CF Lenice</button>
+      <button class="chip" data-unit="lourenco">CF Lourenço</button>
+      <button class="chip" data-unit="decio">CMS Décio</button>
+    </div>
+    <span class="srch-count" id="srchCount">— agentes</span>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="stats-bar">
+  <div class="wrap stats-inner">
+    <div class="stat-item"><b id="stTotal">—</b><span>Agentes</span></div>
+    <div class="stat-item"><b id="stLenice">—</b><span>CF Lenice</span></div>
+    <div class="stat-item"><b id="stLourenco">—</b><span>CF Lourenço</span></div>
+    <div class="stat-item"><b id="stDecio">—</b><span>CMS Décio</span></div>
+    <div class="stat-item"><b id="stQdrs">—</b><span>Quadras cadastradas</span></div>
+    <div class="stat-item"><b id="stEdls">—</b><span>EDLs instaladas</span></div>
+    <div class="stat-item"><b id="stOvis">—</b><span>Ovitrampas</span></div>
+  </div>
+</div>
+
+<main id="resultados" class="agentes-wrap">
+  <div class="wrap">
+    <div class="agentes-grid" id="agentesGrid"></div>
+    <div class="no-results" id="noResults" hidden>
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <p style="font-weight:600;margin:0 0 4px;">Nenhum resultado</p>
+      <p style="font-size:.88rem;">Tente outro termo ou limpe os filtros.</p>
+    </div>
+  </div>
+</main>
+
+<!-- DETAIL PANEL -->
+<div class="ag-modal" id="agModal" aria-hidden="true">
+  <div class="ag-modal__backdrop" id="agBackdrop"></div>
+  <div class="ag-modal__panel" role="dialog" aria-modal="true" aria-labelledby="panelName">
+    <div class="ag-panel__bar">
+      <span id="panelName" class="ag-panel__bar-name">—</span>
+      <button class="ag-panel__close" id="agClose" aria-label="Fechar painel">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="ag-panel__body" id="panelBody"></div>
+  </div>
+</div>
+
+<button class="back-to-top" id="backToTop" aria-label="Voltar ao topo" hidden>
+  <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</button>
+
+<script src="js/script.js"></script>
+<script>
+/* ================================================================
+   ★  CONFIGURAÇÃO DO GOOGLE SHEETS
+   ──────────────────────────────────────────────────────────────
+   COMO USAR:
+   1. Abra sua planilha no Google Sheets
+   2. Arquivo → Compartilhar → Publicar na web → CSV → Publicar
+   3. Copie o ID da URL: docs.google.com/spreadsheets/d/[ID]/edit
+   4. Cole o ID entre as aspas de SHEET_ID abaixo e salve o arquivo
+   ──────────────────────────────────────────────────────────────
+   Nomes de aba esperados (não renomeie as abas na planilha):
+     "Dados"                   → território por quadra
+     "Relatório de Instalação" → EDLs instaladas
+     "Ovitrampas"              → ovitrampas instaladas
+   ================================================================ */
+
+const SHEET_ID = "";  // ← ID da planilha Complexo Urucânia
+
+const SHEETS_CFG = {
+  id: SHEET_ID,
+  abaDados:  "Dados",
+  abaEDLs:   "Relatório de Instalação",
+  abaOvis:   "Ovitrampas"
+};
+
+/* ================================================================
+   DADOS-SEMENTE — usados quando Google Sheets não está configurado
+   ou como fallback em caso de falha de rede.
+   Matrícula normalizada (só dígitos) para comparação.
+   ================================================================ */
+const SEED = [
+  /* ── CF LENICE MARIA MONTEIRO COELHO (CUS 5309 · Estrato 5316) ── */
+  {id:"a01",nome:"Alexandre Alves",           mat:"2313609", unidade:"CF Lenice Maria Monteiro Coelho",uk:"lenice",cus:"5309",est:"5316",ter:"5319149125",bairro:"Santa Cruz", equipe:"Aterrado do Leme"},
+  {id:"a02",nome:"André Oliveira Calazans",   mat:"2310415", unidade:"CF Lenice Maria Monteiro Coelho",uk:"lenice",cus:"5309",est:"5316",ter:"5319149121",bairro:"Santa Cruz", equipe:"Boa Esperança"},
+  {id:"a03",nome:"Carlos Dantas",             mat:"2211126", unidade:"CF Lenice Maria Monteiro Coelho",uk:"lenice",cus:"5309",est:"5316",ter:"5319149124",bairro:"Santa Cruz", equipe:"Lote 14"},
+  {id:"a04",nome:"Gláucio Monteiro Vasco",    mat:"2628378", unidade:"CF Lenice Maria Monteiro Coelho",uk:"lenice",cus:"5309",est:"5316",ter:"5319149114",bairro:"Santa Cruz", equipe:"—"},
+  {id:"a05",nome:"Hipólito Costa",            mat:"2629517", unidade:"CF Lenice Maria Monteiro Coelho",uk:"lenice",cus:"5309",est:"5316",ter:"5319149123",bairro:"Santa Cruz", equipe:"Lote 14"},
+  {id:"a06",nome:"Leandro Reis",              mat:"2311785", unidade:"CF Lenice Maria Monteiro Coelho",uk:"lenice",cus:"5309",est:"5316",ter:"5319149122",bairro:"Santa Cruz", equipe:"Saquassú"},
+  {id:"a07",nome:"Eduardo Duarte Fortes de Faria",mat:"1426418",unidade:"CF Lenice Maria Monteiro Coelho",uk:"lenice",cus:"5309",est:"5316",ter:"5319149115",bairro:"Santa Cruz", equipe:"Lote 02"},
+  /* ── CF LOURENÇO (CUS 5302 · Estrato 5312) ── */
+  {id:"b01",nome:"Sidnei Brasil",mat:"2312460",unidade:"CF Lourenço de Mello",uk:"lourenco",cus:"5302",est:"5312",ter:"5319148021",bairro:"Paciência"},
+  {id:"b02",nome:"Cinthia Passos",mat:"2748911",unidade:"CF Lourenço de Mello",uk:"lourenco",cus:"5302",est:"5312",ter:"5319148022",bairro:"Paciência"},
+  {id:"b03",nome:"Enos Pacheco",mat:"2211571",unidade:"CF Lourenço de Mello",uk:"lourenco",cus:"5302",est:"5312",ter:"5319148023",bairro:"Paciência"},
+  {id:"b04",nome:"Luciano Batista",mat:"2308385",unidade:"CF Lourenço de Mello",uk:"lourenco",cus:"5302",est:"5312",ter:"5319148024",bairro:"Paciência"},
+  /* ── CMS DÉCIO (CUS 5310) ── */
+  {id:"c01",nome:"Jorge Luiz F. Cunha",mat:"2627529",unidade:"CMS Dr. Décio do Amaral Filho",uk:"decio",cus:"5310",est:"5317",ter:"5319148028",bairro:"Santa Cruz"},
+  {id:"c02",nome:"Josiel Neri",mat:"1426916",unidade:"CMS Dr. Décio do Amaral Filho",uk:"decio",cus:"5310",est:"5317",ter:"5319149118",bairro:"Santa Cruz"},
+  {id:"c03",nome:"Marcia dos Santos",mat:"1672641",unidade:"CMS Dr. Décio do Amaral Filho",uk:"decio",cus:"5310",est:"5317",ter:"5319149119",bairro:"Santa Cruz"},
+  {id:"c04",nome:"Sérgio Luiz de Souza",mat:"2632610",unidade:"CMS Dr. Décio do Amaral Filho",uk:"decio",cus:"5310",est:"5319",ter:"5319148027",bairro:"Santa Cruz"},
+  {id:"c05",nome:"Vanessa Pereira",mat:"2235711",unidade:"CMS Dr. Décio do Amaral Filho",uk:"decio",cus:"5310",est:"5319",ter:"5319148026",bairro:"Santa Cruz"},
+  {id:"c06",nome:"Flávio da Silva Guedes",mat:"10271663",unidade:"CMS Dr. Décio do Amaral Filho",uk:"decio",cus:"5310",est:"5319",ter:"5319149117",bairro:"Santa Cruz"},
+  {id:"c07",nome:"Vicente Basile",mat:"1429328",unidade:"CMS Dr. Décio do Amaral Filho",uk:"decio",cus:"5310",est:"5319",ter:"5319148029",bairro:"Santa Cruz / Paciência"}
+];
+
+/* Dados-semente: quadras (do modelo DOC-20260703-WA0002_.xlsx) */
+const SEED_QUADRAS = [
+  {mat:"2310415",equipe:"Boa Esperança",quadra:"920,00",codBairro:"149",subLoc:"4",ter:"5319149121",est:"5316",vert:0,resid:150,comerc:25,baldios:23,pe:0,outros:2,total:200,liraa:40},
+  {mat:"2310415",equipe:"Boa Esperança",quadra:"920,01",codBairro:"149",subLoc:"4",ter:"5319149121",est:"5316",vert:0,resid:29,comerc:11,baldios:9,pe:0,outros:5,total:54,liraa:11},
+  {mat:"2310415",equipe:"Boa Esperança",quadra:"920,02",codBairro:"149",subLoc:"4",ter:"5319149121",est:"5316",vert:0,resid:34,comerc:1,baldios:6,pe:0,outros:0,total:41,liraa:8},
+  {mat:"2310415",equipe:"Boa Esperança",quadra:"920,03",codBairro:"149",subLoc:"4",ter:"5319149121",est:"5316",vert:0,resid:28,comerc:0,baldios:3,pe:0,outros:0,total:31,liraa:6},
+  {mat:"2310415",equipe:"Boa Esperança",quadra:"920,04",codBairro:"149",subLoc:"4",ter:"5319149121",est:"5316",vert:0,resid:34,comerc:4,baldios:20,pe:0,outros:1,total:59,liraa:12},
+  {mat:"2310415",equipe:"Boa Esperança",quadra:"979,07",codBairro:"149",subLoc:"4",ter:"5319149121",est:"5316",vert:0,resid:115,comerc:9,baldios:21,pe:0,outros:4,total:149,liraa:30},
+  {mat:"2310415",equipe:"Boa Esperança",quadra:"985,02",codBairro:"149",subLoc:"1",ter:"5319149121",est:"5316",vert:0,resid:47,comerc:2,baldios:4,pe:0,outros:6,total:59,liraa:12},
+  {mat:"2310415",equipe:"Boa Esperança",quadra:"985,03",codBairro:"149",subLoc:"1",ter:"5319149121",est:"5316",vert:0,resid:0,comerc:0,baldios:2,pe:0,outros:3,total:5,liraa:1},
+  {mat:"2310415",equipe:"Boa Esperança",quadra:"985,04",codBairro:"149",subLoc:"1",ter:"5319149121",est:"5316",vert:0,resid:51,comerc:2,baldios:12,pe:0,outros:17,total:82,liraa:16},
+  {mat:"2310415",equipe:"Boa Esperança",quadra:"985,05",codBairro:"149",subLoc:"1",ter:"5319149121",est:"5316",vert:0,resid:77,comerc:7,baldios:7,pe:0,outros:0,total:91,liraa:18},
+  {mat:"2310415",equipe:"Boa Esperança",quadra:"986,00",codBairro:"149",subLoc:"1",ter:"5319149121",est:"5316",vert:0,resid:20,comerc:2,baldios:3,pe:0,outros:0,total:25,liraa:5},
+  {mat:"2310415",equipe:"Boa Esperança",quadra:"987,00",codBairro:"149",subLoc:"1",ter:"5319149121",est:"5316",vert:0,resid:23,comerc:9,baldios:4,pe:0,outros:0,total:36,liraa:7},
+  {mat:"2310415",equipe:"Boa Esperança",quadra:"988,00",codBairro:"149",subLoc:"1",ter:"5319149121",est:"5316",vert:0,resid:37,comerc:5,baldios:1,pe:1,outros:0,total:44,liraa:9},
+  {mat:"2310415",equipe:"Boa Esperança",quadra:"989,00",codBairro:"149",subLoc:"1",ter:"5319149121",est:"5316",vert:0,resid:62,comerc:0,baldios:13,pe:0,outros:0,total:75,liraa:15},
+  {mat:"2310415",equipe:"Boa Esperança",quadra:"990,00",codBairro:"149",subLoc:"1",ter:"5319149121",est:"5316",vert:0,resid:51,comerc:1,baldios:9,pe:0,outros:0,total:61,liraa:12}
+];
+
+/* Dados-semente: EDLs (do modelo relatorio_instalacao.xlsx) */
+const SEED_EDLS = [
+];
+
+/* Dados-semente: ovitrampas */
+const SEED_OVIS = [
+];
+
+/* ================================================================
+   ESTADO GLOBAL
+   ================================================================ */
+let AGENTES  = [...SEED];
+let QUADRAS  = [...SEED_QUADRAS];
+let EDLS     = [...SEED_EDLS];
+let OVIS     = [...SEED_OVIS];
+let sheetsSrc = false; // true quando dados vêm do Sheets
+
+/* ================================================================
+   GOOGLE SHEETS — FETCH & PARSE
+   ================================================================ */
+function norm(s){ return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim(); }
+function digits(s){ return String(s||"").replace(/\D/g,""); }
+
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/).filter(l => l.trim());
+  if (!lines.length) return [];
+  const headers = csvLine(lines[0]);
+  return lines.slice(1).map(l => {
+    const vals = csvLine(l);
+    const obj = {};
+    headers.forEach((h, i) => { obj[h.trim()] = (vals[i] || "").trim(); });
+    return obj;
+  }).filter(r => Object.values(r).some(v => v));
+}
+
+function csvLine(line) {
+  const res = []; let cur = ""; let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') { if (inQ && line[i+1] === '"') { cur += '"'; i++; } else inQ = !inQ; }
+    else if (c === ',' && !inQ) { res.push(cur); cur = ""; }
+    else cur += c;
+  }
+  res.push(cur);
+  return res;
+}
+
+async function fetchSheet(name) {
+  const base = SHEETS_CFG.id;
+  const url  = `https://docs.google.com/spreadsheets/d/${base}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(name)}`;
+  const r    = await fetch(url);
+  if (!r.ok) throw new Error(`HTTP ${r.status} — verifique se a planilha está publicada`);
+  const text = await r.text();
+  if (text.trim().startsWith("<")) throw new Error(`A aba "${name}" não foi encontrada ou a planilha não está publicada`);
+  return text;
+}
+
+function setSheetsStatus(state, msg) {
+  const badge = document.getElementById("sheetsBadge");
+  const text  = document.getElementById("sheetsBadgeText");
+  badge.className = "sheets-badge sheets-badge--" + state;
+  text.textContent = msg;
+}
+
+async function carregarSheets() {
+  if (!SHEETS_CFG.id) { setSheetsStatus("off","Google Sheets não configurado — usando dados locais"); calcStats(); applyFilters(); return; }
+  setSheetsStatus("loading","Conectando ao Google Sheets…");
+  try {
+    const [dadosCSV, edlsCSV, ivisCSV] = await Promise.allSettled([
+      fetchSheet(SHEETS_CFG.abaDados),
+      fetchSheet(SHEETS_CFG.abaEDLs),
+      fetchSheet(SHEETS_CFG.abaOvis)
+    ]);
+
+    let ok = 0;
+    if (dadosCSV.status === "fulfilled" && dadosCSV.value) {
+      const rows = parseCSV(dadosCSV.value);
+      if (rows.length) { QUADRAS = rows.map(r=>({
+        mat: digits(r["Matrícula"]||r["MATRÍCULA"]||""),
+        equipe: r["Equipe"]||"",
+        quadra: r["QUADRA"]||"",
+        codBairro: r["CÓDIGO DO BAIRRO"]||"",
+        subLoc: r["CÓDIGO DA SUB LOC"]||"",
+        ter: r["TERRITÓRIO"]||"",
+        est: r["ESTRATO"]||"",
+        vert: +r["IMÓVEIS VERTICAIS"]||0,
+        resid: +r["RESID."]||0,
+        comerc: +r["COMÉRCIOS"]||0,
+        baldios: +r["TERRENOS BALDIOS"]||0,
+        pe: +r["PE"]||0,
+        outros: +r["OUTROS"]||0,
+        total: +r["TOTAL"]||0,
+        liraa: +r["LIRAa (1/5)"]||0
+      })); ok++; }
+    }
+    if (edlsCSV.status === "fulfilled" && edlsCSV.value) {
+      const rows = parseCSV(edlsCSV.value);
+      if (rows.length) { EDLS = rows.map(r=>({
+        mat: digits(r["MATRÍCULA"]||r["Matrícula"]||""),
+        codigo: r["CÓDIGO DA EDL"]||"",
+        logr: r["LOGRADOURO"]||"",
+        num: String(r["Nº DO IMÓVEL"]||""),
+        compl: r["COMPLEMENTO"]||"",
+        local: r["LOCAL DA INSTALAÇÃO"]||"",
+        resp: r["RESPONSÁVEL PELO IMÓVEL"]||"—",
+        imovel: r["IMÓVEL"]||"",
+        qdr: r["QUARTEIRÃO"]||"",
+        data: r["DATA DE INSTALAÇÃO"]||""
+      })); ok++; }
+    }
+    if (ivisCSV.status === "fulfilled" && ivisCSV.value) {
+      const rows = parseCSV(ivisCSV.value);
+      if (rows.length) { OVIS = rows.map(r=>({
+        codigo: r["CÓDIGO"]||r["Código"]||r["CÓDIGO DA OVITRAMPA"]||"",
+        quadra: r["QUADRA"]||"",
+        bairro: r["BAIRRO"]||r["Bairro"]||"",
+        logr: r["LOGRADOURO"]||"",
+        num: r["Nº"]||r["NÚMERO"]||"",
+        compl: r["COMPLEMENTO"]||"",
+        ter: r["TERRITÓRIO"]||r["CÓDIGO DO TERRITÓRIO"]||""
+      })); ok++; }
+    }
+
+    sheetsSrc = true;
+    setSheetsStatus("ok", `Google Sheets ativo — ${ok}/3 abas carregadas`);
+    calcStats(); applyFilters();
+  } catch(e) {
+    setSheetsStatus("err","Erro ao conectar: " + e.message + " — usando dados locais");
+    calcStats(); applyFilters();
+  }
+}
+
+/* ================================================================
+   HELPERS
+   ================================================================ */
+function cor(uk){ return uk==="lenice"?"#2A3F8F":uk==="lourenco"?"#166434":"#92400E"; }
+function bk(uk){ return "ag-unidade-badge--"+uk; }
+function ini(n){ return n.split(" ").filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase(); }
+
+function agEdls(ag){ return EDLS.filter(e => e.mat && e.mat===ag.mat || (!e.mat && ag.id==="a08")); }
+function agOvis(ag){ return OVIS.filter(o => o.ter===ag.ter); }
+function agQdrs(ag){ return QUADRAS.filter(q => q.mat===ag.mat); }
+
+function matchAgent(ag, q){
+  if(!q) return true;
+  const t = norm(q);
+  const qdrs = agQdrs(ag).map(q=>[q.quadra,q.equipe].join(" ")).join(" ");
+  const edls = agEdls(ag).map(e=>[e.codigo,e.logr,e.num,e.resp,e.qdr].join(" ")).join(" ");
+  const ovis = agOvis(ag).map(o=>o.codigo).join(" ");
+  const hay = [ag.nome,ag.mat,ag.ter,ag.unidade,ag.cus,ag.est,ag.bairro,ag.equipe,qdrs,edls,ovis].join(" ");
+  return norm(hay).includes(t);
+}
+
+/* ================================================================
+   RENDER
+   ================================================================ */
+function renderGrid(list){
+  const grid = document.getElementById("agentesGrid");
+  const empty = document.getElementById("noResults");
+  document.getElementById("srchCount").textContent = list.length+" agente"+(list.length===1?"":"s");
+  if(!list.length){ grid.innerHTML=""; empty.hidden=false; return; }
+  empty.hidden=true;
+  grid.innerHTML = list.map(ag=>{
+    const qn = agQdrs(ag).length, en = agEdls(ag).length, on = agOvis(ag).length;
+    return `<article class="ag-card reveal" data-id="${ag.id}" tabindex="0" role="button" aria-label="Ver detalhes de ${ag.nome}">
+      <div class="ag-card__head">
+        <div class="ag-avatar" style="background:${cor(ag.uk)};">${ini(ag.nome)}</div>
+        <div>
+          <div class="ag-card__name">${ag.nome}</div>
+          <div class="ag-card__mat">Mat.&nbsp;${ag.mat||"—"}</div>
+        </div>
+      </div>
+      <div class="ag-card__body">
+        <dl class="ag-meta">
+          <div><dt>Unidade</dt><dd style="font-size:.8rem;">${ag.unidade.replace("CF ","").replace("CMS ","")}</dd></div>
+          <div><dt>Território</dt><dd>${ag.ter}</dd></div>
+          <div><dt>CUS/Estrato</dt><dd>${ag.cus}&nbsp;/&nbsp;${ag.est}</dd></div>
+          <div><dt>Bairro</dt><dd>${ag.bairro}</dd></div>
+        </dl>
+        <div class="ag-tags">
+          ${qn?`<span class="ag-tag ag-tag--qdr">${qn} quadra${qn>1?"s":""}</span>`:""}
+          ${on?`<span class="ag-tag ag-tag--ovi">${on} ovitrampa${on>1?"s":""}</span>`:""}
+          ${en?`<span class="ag-tag ag-tag--edl">${en} EDL${en>1?"s":""}</span>`:""}
+          <span class="ag-tag ag-tag--ter">${ag.bairro}</span>
+        </div>
+      </div>
+      <div class="ag-card__footer">
+        <span class="ag-btn">Ver detalhes
+          <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+      </div>
+    </article>`;
+  }).join("");
+
+  grid.querySelectorAll(".ag-card.reveal").forEach((el,i)=>{
+    el.style.transitionDelay=(i%4)*55+"ms";
+    setTimeout(()=>el.classList.add("is-visible"),0);
+  });
+  grid.querySelectorAll(".ag-card").forEach(c=>{
+    c.addEventListener("click",()=>openPanel(c.dataset.id));
+    c.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" ") openPanel(c.dataset.id); });
+  });
+}
+
+/* ── Detail Panel ── */
+function openPanel(id){
+  const ag = AGENTES.find(a=>a.id===id); if(!ag) return;
+  const qdrs = agQdrs(ag), edls = agEdls(ag), ovis = agOvis(ag);
+
+  const totResid = qdrs.reduce((s,q)=>s+q.resid,0);
+  const totComerc = qdrs.reduce((s,q)=>s+q.comerc,0);
+  const totBaldios = qdrs.reduce((s,q)=>s+q.baldios,0);
+  const totPE = qdrs.reduce((s,q)=>s+q.pe,0);
+  const totOtros = qdrs.reduce((s,q)=>s+q.outros,0);
+  const totTotal = qdrs.reduce((s,q)=>s+q.total,0);
+  const totLiraa = qdrs.reduce((s,q)=>s+q.liraa,0);
+
+  document.getElementById("panelName").textContent = ag.nome;
+  document.getElementById("panelBody").innerHTML = `
+    <span class="ag-unidade-badge ${bk(ag.uk)}">
+      <svg viewBox="0 0 24 24" width="13" height="13"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      ${ag.unidade}
+    </span>
+
+    <div class="ag-section">
+      <h3>Dados funcionais</h3>
+      <dl class="ag-fields">
+        <div class="ag-field"><dt>Nome completo</dt><dd>${ag.nome}</dd></div>
+        <div class="ag-field"><dt>Matrícula</dt><dd>${ag.mat||"—"}</dd></div>
+        <div class="ag-field"><dt>Território</dt><dd>${ag.ter}</dd></div>
+        <div class="ag-field"><dt>Equipe</dt><dd>${ag.equipe||"—"}</dd></div>
+        <div class="ag-field"><dt>Bairro</dt><dd>${ag.bairro}</dd></div>
+        <div class="ag-field"><dt>CUS</dt><dd>${ag.cus}</dd></div>
+        <div class="ag-field"><dt>Estrato</dt><dd>${ag.est}</dd></div>
+        <div class="ag-field"><dt>CPF</dt><dd style="color:var(--muted);font-size:.82rem;">Não exibido publicamente</dd></div>
+        ${sheetsSrc?`<div class="ag-field" style="grid-column:1/-1;"><dt>Fonte de dados</dt><dd style="color:#166434;font-size:.8rem;">● Google Sheets (ao vivo)</dd></div>`:""}
+      </dl>
+    </div>
+
+    <div class="ag-section">
+      <h3>Quarteirões do território — ${qdrs.length} quadra${qdrs.length!==1?"s":""}</h3>
+      ${qdrs.length ? `
+      <p class="scroll-hint">⟵ Role horizontalmente se necessário</p>
+      <div class="table-wrap">
+      <table class="ag-table">
+        <thead><tr><th>Quadra</th><th>Equipe</th><th>Resid.</th><th>Comércios</th><th>Baldios</th><th>PE</th><th>Outros</th><th>Total</th><th>LIRAa</th></tr></thead>
+        <tbody>${qdrs.map(q=>`<tr>
+          <td><strong>${q.quadra}</strong></td>
+          <td>${q.equipe||"—"}</td>
+          <td>${q.resid}</td><td>${q.comerc}</td><td>${q.baldios}</td>
+          <td>${q.pe}</td><td>${q.outros}</td>
+          <td><strong>${q.total}</strong></td>
+          <td>${q.liraa}</td>
+        </tr>`).join("")}</tbody>
+        <tfoot><tr class="ag-totals-row">
+          <td colspan="2"><strong>TOTAL</strong></td>
+          <td>${totResid}</td><td>${totComerc}</td><td>${totBaldios}</td>
+          <td>${totPE}</td><td>${totOtros}</td>
+          <td><strong>${totTotal}</strong></td>
+          <td><strong>${totLiraa}</strong></td>
+        </tr></tfoot>
+      </table></div>` : `<p class="ag-empty">Nenhuma quadra cadastrada — adicione na aba "Dados" do Google Sheets.</p>`}
+    </div>
+
+    <div class="ag-section">
+      <h3>Ovitrampas — ${ovis.length}</h3>
+      ${ovis.length ? `
+      <div class="table-wrap"><table class="ag-table">
+        <thead><tr><th>Código</th><th>Logradouro</th><th>Nº</th><th>Quadra</th><th>Bairro</th></tr></thead>
+        <tbody>${ovis.map(o=>`<tr>
+          <td><strong>${o.codigo}</strong></td>
+          <td>${o.logr}${o.compl?" — "+o.compl:""}</td>
+          <td>${o.num}</td><td>${o.quadra}</td><td>${o.bairro}</td>
+        </tr>`).join("")}</tbody>
+      </table></div>` : `<p class="ag-empty">Nenhuma ovitrampa cadastrada — adicione na aba "Ovitrampas" do Google Sheets.</p>`}
+    </div>
+
+    <div class="ag-section">
+      <h3>EDLs instaladas — ${edls.length}</h3>
+      ${edls.length ? `
+      <p class="scroll-hint">⟵ Role horizontalmente se necessário</p>
+      <div class="table-wrap"><table class="ag-table">
+        <thead><tr><th>Código EDL</th><th>Logradouro</th><th>Nº</th><th>Local</th><th>Responsável</th><th>Imóvel</th><th>Quarteirão</th><th>Data</th></tr></thead>
+        <tbody>${edls.map(e=>`<tr>
+          <td><strong>${e.codigo}</strong></td>
+          <td>${e.logr}</td>
+          <td>${e.num}</td>
+          <td>${e.local||"—"}</td>
+          <td>${e.resp||"—"}</td>
+          <td>${e.imovel||"—"}</td>
+          <td>${e.qdr}</td>
+          <td>${e.data}</td>
+        </tr>`).join("")}</tbody>
+      </table></div>` : `<p class="ag-empty">Nenhuma EDL cadastrada — adicione na aba "Relatório de Instalação" do Google Sheets.</p>`}
+    </div>
+  `;
+
+  const modal = document.getElementById("agModal");
+  modal.classList.add("is-open"); modal.setAttribute("aria-hidden","false");
+  document.body.style.overflow="hidden";
+  document.getElementById("agClose").focus();
+}
+
+function closePanel(){
+  const m = document.getElementById("agModal");
+  m.classList.remove("is-open"); m.setAttribute("aria-hidden","true");
+  document.body.style.overflow="";
+}
+
+/* ================================================================
+   FILTROS + BUSCA
+   ================================================================ */
+let activeUnit="all";
+function applyFilters(){
+  const q = document.getElementById("searchInput").value.trim();
+  const list = AGENTES.filter(ag=>(activeUnit==="all"||ag.uk===activeUnit)&&matchAgent(ag,q));
+  renderGrid(list);
+}
+document.getElementById("searchInput").addEventListener("input",applyFilters);
+document.querySelectorAll(".chip[data-unit]").forEach(chip=>{
+  chip.addEventListener("click",()=>{
+    document.querySelectorAll(".chip[data-unit]").forEach(c=>{c.classList.remove("is-on");c.setAttribute("aria-selected","false");});
+    chip.classList.add("is-on");chip.setAttribute("aria-selected","true");
+    activeUnit=chip.dataset.unit; applyFilters();
+  });
+});
+document.getElementById("agClose").addEventListener("click",closePanel);
+document.getElementById("agBackdrop").addEventListener("click",closePanel);
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") closePanel(); });
+
+/* ================================================================
+   STATS
+   ================================================================ */
+function calcStats(){
+  document.getElementById("stTotal").textContent  = AGENTES.length;
+  document.getElementById("stLenice").textContent  = AGENTES.filter(a=>a.uk==="lenice").length;
+  document.getElementById("stLourenco").textContent= AGENTES.filter(a=>a.uk==="lourenco").length;
+  document.getElementById("stDecio").textContent   = AGENTES.filter(a=>a.uk==="decio").length;
+  document.getElementById("stQdrs").textContent    = QUADRAS.length;
+  document.getElementById("stEdls").textContent    = EDLS.length;
+  document.getElementById("stOvis").textContent    = OVIS.length;
+}
+
+carregarSheets();
+});
+
+
+/* ── INIT ── */
+carregarSheets();
+</script>
+</body>
+</html>

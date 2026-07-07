@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cursos Disponíveis · Complexo Urucânia</title>
+<meta name="description" content="Cursos de capacitação disponíveis para os Agentes de Combate às Endemias do Complexo Urucânia — CAP 5.3.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+/* ── Hero ─────────────────────────────── */
+.crs-hero{background:var(--ink);padding-block:52px 0;color:#EDEFE6;position:relative;overflow:hidden;}
+.crs-hero__bg{position:absolute;inset:0;opacity:.07;background-image:linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px);background-size:32px 32px;}
+.crs-hero__inner{position:relative;z-index:1;padding-bottom:32px;}
+.crs-hero h1{font-size:clamp(2rem,4vw,3rem);font-family:var(--font-display);font-weight:700;margin:0 0 10px;color:#fff;}
+.crs-hero p{color:#C8D6CF;margin:0;max-width:60ch;}
+
+/* ── Sheets status pill ───────────────── */
+.sheets-pill{display:inline-flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:.73rem;font-weight:600;padding:4px 11px;border-radius:999px;margin-top:12px;}
+.sheets-pill--off{background:rgba(255,255,255,.07);color:rgba(255,255,255,.4);border:1px solid rgba(255,255,255,.1);}
+.sheets-pill--load{background:rgba(255,200,0,.15);color:#FCD34D;border:1px solid rgba(255,200,0,.2);animation:blink 1.2s ease infinite;}
+.sheets-pill--ok{background:rgba(34,197,94,.15);color:#4ADE80;border:1px solid rgba(34,197,94,.2);}
+.sheets-pill--err{background:rgba(248,113,113,.15);color:#FCA5A5;border:1px solid rgba(248,113,113,.2);}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.4;}}
+.spill-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0;}
+
+/* ── Toolbar ──────────────────────────── */
+.crs-toolbar{padding-block:18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);}
+.area-pills{display:flex;gap:7px;flex-wrap:wrap;}
+.ap{font-family:var(--font-mono);font-size:.78rem;font-weight:600;padding:7px 14px;border-radius:999px;border:1.5px solid var(--line);color:var(--muted);cursor:pointer;transition:all .18s;background:var(--paper-rai);}
+.ap:hover{border-color:var(--carimbo);color:var(--ink);}
+.ap.is-on{background:var(--ink);border-color:var(--ink);color:#fff;}
+.crs-search-wrap{display:flex;align-items:center;gap:8px;background:var(--paper-rai);border:1.5px solid var(--line);border-radius:999px;padding:8px 16px;flex:0 1 260px;}
+.crs-search-wrap svg{width:16px;height:16px;color:var(--muted);flex-shrink:0;}
+.crs-search-wrap input{background:transparent;border:0;outline:0;font:inherit;font-size:.9rem;width:100%;}
+.crs-count{font-family:var(--font-mono);font-size:.8rem;color:var(--muted);margin-left:auto;white-space:nowrap;}
+
+/* ── Stats ────────────────────────────── */
+.crs-stats{background:var(--paper-rai);border-bottom:1px solid var(--line);padding-block:14px;}
+.crs-stats-inner{display:flex;gap:26px;flex-wrap:wrap;}
+.crs-stat b{font-family:var(--font-mono);font-size:1.3rem;font-weight:700;color:var(--ink);display:block;}
+.crs-stat span{font-size:.73rem;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;}
+
+/* ── Preview strip (últimos 5) ────────── */
+.preview-section{padding-block:36px 0;}
+.preview-label{display:flex;align-items:center;gap:12px;margin-bottom:20px;}
+.preview-label h2{font-size:1.2rem;margin:0;}
+.preview-label a{font-family:var(--font-mono);font-size:.78rem;font-weight:600;color:var(--carimbo);}
+.preview-label a:hover{text-decoration:underline;}
+.preview-strip{display:flex;gap:14px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin;}
+.preview-card{flex:0 0 240px;background:var(--paper-rai);border:1px solid var(--line);border-radius:12px;padding:16px;transition:transform .2s,box-shadow .2s;}
+.preview-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-sm);}
+.preview-card__status{font-family:var(--font-mono);font-size:.68rem;font-weight:600;padding:3px 8px;border-radius:999px;margin-bottom:9px;display:inline-block;}
+.status--Disponível{background:#DCFCE7;color:#166534;}
+.status--Em.breve{background:#FEF3C7;color:#92400E;}
+.status--Concluído{background:#E5E7EB;color:#4B5563;}
+.preview-card__title{font-family:var(--font-display);font-weight:700;font-size:.95rem;margin:0 0 6px;line-height:1.3;}
+.preview-card__inst{font-size:.8rem;color:var(--muted);margin:0 0 10px;}
+.preview-card__meta{display:flex;gap:8px;flex-wrap:wrap;}
+.pcm{font-family:var(--font-mono);font-size:.7rem;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);}
+.preview-divider{height:1px;background:var(--line);margin-block:32px;}
+
+/* ── Full courses grid ────────────────── */
+.crs-wrap{padding-block:0 72px;}
+.crs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:18px;}
+.crs-card{background:var(--paper-rai);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;transition:transform .22s,box-shadow .22s;}
+.crs-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-sm);}
+.crs-card__top{padding:18px 20px 0;}
+.crs-card__status{font-family:var(--font-mono);font-size:.68rem;font-weight:600;padding:3px 9px;border-radius:999px;display:inline-block;margin-bottom:10px;}
+.crs-card__title{font-family:var(--font-display);font-weight:700;font-size:1.05rem;margin:0 0 5px;line-height:1.3;}
+.crs-card__inst{font-size:.88rem;color:var(--muted);margin:0 0 12px;}
+.crs-card__desc{padding:0 20px;font-size:.88rem;color:var(--muted);line-height:1.6;flex:1;}
+.crs-card__meta{padding:14px 20px;display:flex;gap:7px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:14px;}
+.crs-card__foot{padding:0 20px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;}
+.crs-area{font-family:var(--font-mono);font-size:.72rem;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);}
+.crs-modal{font-family:var(--font-mono);font-size:.72rem;font-weight:600;padding:3px 9px;border-radius:999px;}
+.modal--Online{background:#EEF2FF;color:#4338CA;}
+.modal--Presencial{background:#FEF3C7;color:#92400E;}
+.modal--Híbrido{background:#DCFCE7;color:#166534;}
+.crs-ch{font-family:var(--font-mono);font-size:.72rem;color:var(--muted);}
+.crs-link{display:inline-flex;align-items:center;gap:5px;font-weight:600;font-size:.84rem;color:var(--carimbo);}
+.crs-link svg{width:14px;height:14px;}
+.crs-link:hover{text-decoration:underline;}
+.crs-empty{text-align:center;padding:52px 0;color:var(--muted);}
+.crs-empty svg{width:44px;height:44px;margin:0 auto 14px;opacity:.28;display:block;}
+.crs-card.is-hidden{display:none;}
+
+/* ── Skeleton ─────────────────────────── */
+.ske{border-radius:8px;background:linear-gradient(90deg,#e8e8e0 25%,#f0f0e8 50%,#e8e8e0 75%);background-size:400% 100%;animation:shim 1.4s ease infinite;}
+@keyframes shim{0%{background-position:200% 0;}100%{background-position:-200% 0;}}
+</style>
+</head>
+<body>
+
+<a class="skip-link" href="#cursos">Pular para os cursos</a>
+
+<!-- NAV -->
+<header class="nav" id="nav">
+  <div class="nav__inner wrap">
+    <a href="index.html" class="nav__brand">
+      <span class="nav__brand-mark"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="20" cy="20" r="10.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.5 2.5"/></svg></span>
+      <span class="nav__brand-text">Complexo Urucânia<small>Cursos de Capacitação · CAP 5.3</small></span>
+    </a>
+    <nav class="nav__links"><a href="agentes.html">Agentes</a><a href="calendario.html">Calendário</a><a href="index.html">← Portal</a></nav>
+    <button class="nav__toggle" id="navToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="navMobile">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+  <div class="nav__mobile" id="navMobile">
+    <a href="agentes.html">Agentes</a><a href="calendario.html">Calendário</a><a href="index.html">← Portal</a>
+  </div>
+</header>
+
+<!-- HERO -->
+<section class="crs-hero">
+  <div class="crs-hero__bg" aria-hidden="true"></div>
+  <div class="wrap crs-hero__inner">
+    <a href="index.html" style="display:inline-flex;align-items:center;gap:7px;font-family:var(--font-mono);font-size:.78rem;color:rgba(255,255,255,.5);margin-bottom:14px;">
+      <svg viewBox="0 0 24 24" width="13" height="13"><path d="M19 12H5M5 12l7-7M5 12l7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Portal
+    </a>
+    <p class="eyebrow reveal" style="color:#86EFAC;">Capacitação · CAP 5.3</p>
+    <h1 class="reveal">Cursos Disponíveis</h1>
+    <p class="reveal">Capacitações para os Agentes de Combate às Endemias do Complexo Urucânia — atualizados diretamente do Google Sheets.</p>
+    <span class="sheets-pill sheets-pill--off" id="crsBadge"><span class="spill-dot"></span><span id="crsBadgeText">Carregando…</span></span>
+  </div>
+</section>
+
+<!-- STATS -->
+<div class="crs-stats">
+  <div class="wrap crs-stats-inner">
+    <div class="crs-stat"><b id="stTotal">—</b><span>Cursos</span></div>
+    <div class="crs-stat"><b id="stDisp">—</b><span>Disponíveis</span></div>
+    <div class="crs-stat"><b id="stBreve">—</b><span>Em breve</span></div>
+    <div class="crs-stat"><b id="stOnline">—</b><span>Online</span></div>
+    <div class="crs-stat"><b id="stCh">—</b><span>Horas (média)</span></div>
+  </div>
+</div>
+
+<!-- PREVIEW strip -->
+<section class="preview-section" id="cursos">
+  <div class="wrap">
+    <div class="preview-label">
+      <h2>Últimos 5 adicionados</h2>
+      <a href="#todos" id="verTodosLink">Ver todos ↓</a>
+    </div>
+    <div class="preview-strip" id="previewStrip">
+      <!-- filled by JS -->
+    </div>
+    <div class="preview-divider"></div>
+  </div>
+</section>
+
+<!-- TOOLBAR + FULL GRID -->
+<section id="todos">
+  <div class="wrap">
+    <div class="crs-toolbar">
+      <div class="area-pills" role="group" aria-label="Filtrar por área" id="areaPills">
+        <button class="ap is-on" data-area="all">Todos</button>
+      </div>
+      <label class="crs-search-wrap">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input type="text" id="crsSearch" placeholder="Buscar curso, instituição, área…" aria-label="Buscar curso">
+      </label>
+      <span class="crs-count" id="crsCount">— cursos</span>
+    </div>
+  </div>
+
+  <div class="wrap crs-wrap">
+    <div class="crs-grid" id="crsGrid"></div>
+    <div class="crs-empty" id="crsEmpty" hidden>
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M9 9h.01M15 9h.01M9 15s1.5 2 3 2 3-2 3-2" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+      <p style="font-weight:600;margin:0 0 4px;">Nenhum curso encontrado</p>
+      <p style="font-size:.88rem;">Tente outro filtro ou termo de busca.</p>
+    </div>
+  </div>
+</section>
+
+<!-- CTA Planilha -->
+<section class="section section--muted" style="padding-block:40px;">
+  <div class="wrap" style="display:flex;align-items:center;gap:24px;flex-wrap:wrap;justify-content:space-between;">
+    <div>
+      <p class="eyebrow" style="margin-bottom:6px;">Adicionar cursos</p>
+      <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0 0 6px;">Quer incluir um novo curso?</h3>
+      <p style="color:var(--muted);font-size:.92rem;margin:0;">Edite a aba <strong>Cursos</strong> no Google Sheets — a página atualiza automaticamente.</p>
+    </div>
+    <a href="assets/docs/complexo-urucania-planilha.xlsx" download class="btn btn--solid">
+      <svg viewBox="0 0 24 24" width="17" height="17"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Baixar planilha modelo
+    </a>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="wrap footer__inner">
+    <div>
+      <span class="footer__brand">Cursos · Complexo Urucânia · CAP 5.3</span>
+      <p>Portal de capacitação dos ACEs — CF Lenice · CF Lourenço · CMS Décio do Amaral Filho.</p>
+    </div>
+    <div class="footer__meta">
+      <p>Conteúdos gerenciados via Google Sheets pela equipe. Uso interno.</p>
+      <a href="index.html" class="footer__top">← Voltar ao Portal</a>
+    </div>
+  </div>
+</footer>
+
+<button class="back-to-top" id="backToTop" aria-label="Voltar ao topo" hidden>
+  <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</button>
+
+<script src="js/script.js"></script>
+<script>
+/* ================================================================
+   CURSOS — Complexo Urucânia
+   Dados do Google Sheets (aba "Cursos")
+   ================================================================ */
+/* ================================================================
+   ★  CONFIGURAÇÃO DO GOOGLE SHEETS
+   Cole o ID da sua planilha entre as aspas abaixo.
+   O mesmo ID usado em agentes.html e calendario.html.
+   ================================================================ */
+const SHEET_ID = "";  // ← ID da planilha Complexo Urucânia
+
+const SEED_CURSOS = [
+  {nome:"Agente de Combate às Endemias — Atualização",inst:"SVS/ENSP FIOCRUZ",modal:"Online",area:"Arboviroses",desc:"Atualização técnica para ACEs: Dengue, Zika, Chikungunya e controle vetorial do Aedes aegypti.",ch:40,link:"https://ead.ensp.fiocruz.br/",status:"Disponível",inicio:"",fim:""},
+  {nome:"Vigilância em Saúde Ambiental — Módulo Básico",inst:"SVS/Ministério da Saúde",modal:"Online",area:"VSA",desc:"Conceitos básicos de vigilância ambiental, legislação e fluxo de notificação.",ch:20,link:"https://www.conass.org.br/",status:"Disponível",inicio:"",fim:""},
+  {nome:"Dengue: Epidemiologia e Controle",inst:"PAHO/OPAS",modal:"Online",area:"Arboviroses",desc:"Epidemiologia da dengue, estratégias de controle, manejo clínico e comunicação em saúde.",ch:16,link:"https://www.paho.org/pt/cursos",status:"Disponível",inicio:"",fim:""},
+  {nome:"Manejo Integrado de Vetores",inst:"FUNASA",modal:"Presencial",area:"Vetores",desc:"Técnicas de controle vetorial, uso de inseticidas e larvicidas, segurança no trabalho.",ch:32,link:"https://www.funasa.gov.br/",status:"Em breve",inicio:"",fim:""},
+  {nome:"LIRAa — Levantamento Rápido de Índice Aedes aegypti",inst:"CGPNCM/SVS",modal:"Online",area:"LIRAa",desc:"Metodologia do LIRAa, coleta de dados, cálculo de índices e interpretação de resultados.",ch:8,link:"https://www.gov.br/saude/",status:"Disponível",inicio:"",fim:""},
+  {nome:"Biossegurança no Trabalho de Campo",inst:"SEST/SENAT",modal:"Híbrido",area:"Saúde do Trabalhador",desc:"Uso de EPI, manuseio de produtos químicos e prevenção de acidentes no trabalho de campo.",ch:16,link:"https://www.sestsenat.org.br/",status:"Disponível",inicio:"",fim:""},
+  {nome:"Sistemas de Informação — SINAN e GAL",inst:"DAB/SVS",modal:"Online",area:"Informação em Saúde",desc:"Uso prático do SINAN e GAL: notificação, investigação e acompanhamento de casos.",ch:12,link:"https://portalsinan.saude.gov.br/",status:"Disponível",inicio:"",fim:""},
+];
+
+let CURSOS = [...SEED_CURSOS];
+let AREA_ATIVO = "all";
+
+/* ─── Helpers ─── */
+function norm(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();}
+function statusClass(s){return "status--"+(s||"").replace(/\s/g,".");}
+function modalClass(m){return "modal--"+(m||"Online");}
+function setBadge(state,msg){
+  const b=document.getElementById("crsBadge");
+  b.className="sheets-pill sheets-pill--"+state;
+  document.getElementById("crsBadgeText").textContent=msg;
+}
+
+/* ─── Stats ─── */
+function calcStats(list){
+  document.getElementById("stTotal").textContent=list.length;
+  document.getElementById("stDisp").textContent=list.filter(c=>c.status==="Disponível").length;
+  document.getElementById("stBreve").textContent=list.filter(c=>c.status==="Em breve").length;
+  document.getElementById("stOnline").textContent=list.filter(c=>c.modal==="Online").length;
+  const horas=list.filter(c=>c.ch>0).map(c=>+c.ch);
+  document.getElementById("stCh").textContent=horas.length?Math.round(horas.reduce((a,b)=>a+b,0)/horas.length)+"h":"—";
+}
+
+/* ─── Area filter pills ─── */
+function buildAreaPills(list){
+  const areas=["all",...new Set(list.map(c=>c.area).filter(Boolean))];
+  const wrap=document.getElementById("areaPills");
+  wrap.innerHTML=areas.map(a=>`<button class="ap${a===AREA_ATIVO?" is-on":""}" data-area="${a}">${a==="all"?"Todos":a}</button>`).join("");
+  wrap.querySelectorAll(".ap").forEach(p=>{
+    p.addEventListener("click",()=>{
+      wrap.querySelectorAll(".ap").forEach(x=>x.classList.remove("is-on"));
+      p.classList.add("is-on"); AREA_ATIVO=p.dataset.area; applyFilters();
+    });
+  });
+}
+
+/* ─── Preview strip (last 5) ─── */
+function renderPreview(list){
+  const last5=[...list].slice(-5).reverse();
+  document.getElementById("previewStrip").innerHTML=last5.map(c=>`
+    <div class="preview-card">
+      <span class="preview-card__status ${statusClass(c.status)}">${c.status||"—"}</span>
+      <h4 class="preview-card__title">${c.nome}</h4>
+      <p class="preview-card__inst">${c.inst}</p>
+      <div class="preview-card__meta">
+        <span class="pcm ${modalClass(c.modal)}">${c.modal}</span>
+        ${c.ch?`<span class="pcm">${c.ch}h</span>`:""}
+        ${c.area?`<span class="pcm">${c.area}</span>`:""}
+      </div>
+      ${c.link?`<a href="${c.link}" target="_blank" rel="noopener" style="margin-top:10px;font-size:.8rem;font-weight:600;color:var(--carimbo);display:inline-flex;align-items:center;gap:4px;">Acessar <svg viewBox="0 0 24 24" width="12" height="12"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`:""}
+    </div>`).join("");
+}
+
+/* ─── Full grid ─── */
+function renderGrid(list){
+  const q=document.getElementById("crsSearch").value.trim();
+  const filtered=list.filter(c=>{
+    const areaOk=AREA_ATIVO==="all"||c.area===AREA_ATIVO;
+    const hay=[c.nome,c.inst,c.modal,c.area,c.desc,c.status].join(" ");
+    return areaOk&&(!q||norm(hay).includes(norm(q)));
+  });
+  document.getElementById("crsCount").textContent=filtered.length+" curso"+(filtered.length===1?"":"s");
+  document.getElementById("crsEmpty").hidden=filtered.length>0;
+
+  document.getElementById("crsGrid").innerHTML=filtered.map((c,i)=>`
+    <article class="crs-card reveal">
+      <div class="crs-card__top">
+        <span class="crs-card__status ${statusClass(c.status)}">${c.status||"—"}</span>
+        <h3 class="crs-card__title">${c.nome}</h3>
+        <p class="crs-card__inst">${c.inst}</p>
+      </div>
+      <p class="crs-card__desc">${c.desc}</p>
+      <div class="crs-card__meta">
+        <span class="crs-modal ${modalClass(c.modal)}">${c.modal}</span>
+        ${c.area?`<span class="crs-area">${c.area}</span>`:""}
+        ${c.ch?`<span class="crs-ch">${c.ch}h</span>`:""}
+        ${c.inicio?`<span class="crs-ch">📅 ${c.inicio}${c.fim?" – "+c.fim:""}</span>`:""}
+      </div>
+      <div class="crs-card__foot">
+        ${c.link?`<a class="crs-link" href="${c.link}" target="_blank" rel="noopener">Acessar curso <svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`:`<span></span>`}
+        <span class="crs-modal ${modalClass(c.modal)}">${c.modal}</span>
+      </div>
+    </article>`).join("");
+
+  document.querySelectorAll(".crs-card.reveal").forEach((el,i)=>{
+    el.style.transitionDelay=(i%3)*60+"ms";
+    setTimeout(()=>el.classList.add("is-visible"),0);
+  });
+}
+
+function applyFilters(){renderGrid(CURSOS);}
+document.getElementById("crsSearch").addEventListener("input",applyFilters);
+
+/* ─── Google Sheets ─── */
+function csvLine(line){
+  const res=[];let cur="";let inQ=false;
+  for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){if(inQ&&line[i+1]==='"'){cur+='"';i++;}else inQ=!inQ;}else if(c===','&&!inQ){res.push(cur);cur="";}else cur+=c;}
+  res.push(cur);return res;
+}
+function parseCSV(text){
+  const lines=text.trim().split(/\r?\n/).filter(l=>l.trim());
+  if(!lines.length)return[];
+  const headers=csvLine(lines[0]);
+  return lines.slice(1).map(l=>{
+    const vals=csvLine(l);const obj={};
+    headers.forEach((h,i)=>{obj[h.trim()]=(vals[i]||"").trim();});
+    return obj;
+  }).filter(r=>Object.values(r).some(v=>v));
+}
+
+async function carregarCursos(){
+  if(!SHEET_ID){setBadge("off","Google Sheets não configurado — usando dados locais");init();return;}
+  setBadge("load","Carregando cursos do Google Sheets…");
+  try{
+    const url=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent("Cursos")}`;
+    const r=await fetch(url);
+    if(!r.ok)throw new Error("HTTP "+r.status+" — verifique se a planilha está publicada");
+    const rawText=await r.text();
+    if(rawText.trim().startsWith("<")) throw new Error("Planilha não publicada ou aba \"Cursos\" não encontrada");
+    const rows=parseCSV(rawText);
+    if(!rows.length)throw new Error("Aba vazia");
+    CURSOS=rows.map(r=>({
+      nome:r["Nome do Curso"]||"",
+      inst:r["Instituição"]||"",
+      modal:r["Modalidade"]||"Online",
+      area:r["Área"]||"",
+      desc:r["Descrição"]||"",
+      ch:+r["Carga Horária (h)"]||0,
+      link:r["Link"]||"",
+      status:r["Status"]||"Disponível",
+      inicio:r["Data Início"]||"",
+      fim:r["Data Fim"]||"",
+    })).filter(c=>c.nome);
+    setBadge("ok",`Google Sheets ativo — ${CURSOS.length} cursos carregados`);
+    init();
+  }catch(e){
+    setBadge("err","Erro: "+e.message+" — usando dados locais");
+    init();
+  }
+}
+
+function init(){
+  calcStats(CURSOS);
+  buildAreaPills(CURSOS);
+  renderPreview(CURSOS);
+  renderGrid(CURSOS);
+}
+
+carregarCursos();
+</script>
+</body>
+</html>

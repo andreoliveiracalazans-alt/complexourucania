@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CMS Décio do Amaral Filho · Vigilância em Saúde Ambiental — Complexo Urucânia</title>
+<meta name="description" content="Página da equipe de Vigilância em Saúde Ambiental do CMS Dr. Décio do Amaral Filho — CAP 5.3, Urucânia, Santa Cruz, Zona Oeste do Rio de Janeiro.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='44' fill='none' stroke='%237C2D12' stroke-width='7'/%3E%3Ccircle cx='50' cy='50' r='30' fill='none' stroke='%237C2D12' stroke-width='3' stroke-dasharray='4 4'/%3E%3Ctext x='50' y='57' font-family='Georgia,serif' font-weight='700' font-size='22' fill='%237C2D12' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  :root{
+    --jade:      #92400E;
+    --jade-deep: #78350F;
+    --carimbo:   #92400E;
+    --carimbo-d: #78350F;
+  }
+  .hero__stamp{ color: var(--carimbo); }
+  .doc-card__stamp, .ficha__head{ background: var(--carimbo); }
+  .doc-card--accent{ border-color: var(--carimbo); }
+  .doc-card--accent .doc-card__stamp{ background: var(--carimbo-d); }
+  .liraa__card{ border-top-color: var(--carimbo); }
+  .liraa__tag{ color: var(--carimbo); }
+  .pill.is-active{ background: var(--ink); border-color: var(--ink); }
+  .routine__card:hover{ border-color: var(--carimbo); }
+  .eyebrow{ color: var(--carimbo); }
+  .section--ink .eyebrow{ color: #FED7AA; }
+  .btn--solid{ background: var(--carimbo); }
+  .btn--solid:hover{ background: var(--carimbo-d); }
+  .nav__links a::after{ background: var(--carimbo); }
+  .portal-back{ display:inline-flex; align-items:center; gap:8px; font-size:.88rem; font-weight:600; color:var(--carimbo); margin-bottom:18px; }
+  .portal-back svg{ width:16px; height:16px; }
+  .portal-back:hover{ text-decoration:underline; }
+  .territory-list{ display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+  .territory-tag{ font-family:var(--font-mono); font-size:.82rem; font-weight:600; padding:6px 14px; border-radius:999px; background:rgba(146,64,14,.12); color:var(--carimbo); border:1px solid rgba(146,64,14,.25); }
+  .timeline{ margin-top:36px; display:flex; flex-direction:column; gap:0; }
+  .timeline__item{ display:flex; gap:20px; position:relative; padding-bottom:30px; }
+  .timeline__item:last-child{ padding-bottom:0; }
+  .timeline__line{ display:flex; flex-direction:column; align-items:center; flex-shrink:0; }
+  .timeline__dot{ width:14px; height:14px; border-radius:50%; background:var(--carimbo); flex-shrink:0; margin-top:4px; }
+  .timeline__connector{ width:2px; flex:1; background:var(--line); margin-top:4px; }
+  .timeline__item:last-child .timeline__connector{ display:none; }
+  .timeline__year{ font-family:var(--font-mono); font-size:.85rem; font-weight:600; color:var(--carimbo); min-width:42px; margin-top:2px; flex-shrink:0; }
+  .timeline__text h4{ font-family:var(--font-display); font-size:1rem; font-weight:700; margin:0 0 4px; }
+  .timeline__text p{ font-size:.9rem; color:var(--muted); line-height:1.55; margin:0; }
+</style>
+</head>
+<body>
+
+<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+<!-- NAV -->
+<header class="nav" id="nav">
+  <div class="nav__inner wrap">
+    <a href="#topo" class="nav__brand">
+      <span class="nav__brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="20" cy="20" r="10.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.5 2.5"/></svg>
+      </span>
+      <span class="nav__brand-text">CMS Décio do Amaral Filho<small>Complexo Urucânia · CAP 5.3</small></span>
+    </a>
+    <nav class="nav__links" aria-label="Navegação">
+      <a href="#fazemos">O que fazemos</a>
+      <a href="#unidade">A unidade</a>
+      <a href="#territorio">Território</a>
+      <a href="#documentos">Documentos</a>
+      <a href="index.html">← Portal</a>
+    </nav>
+    <a href="index.html" class="btn btn--solid btn--sm nav__cta">← Portal</a>
+    <button class="nav__toggle" id="navToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="navMobile">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+  <div class="nav__mobile" id="navMobile">
+    <a href="#fazemos">O que fazemos</a>
+    <a href="#unidade">A unidade</a>
+    <a href="#territorio">Território</a>
+    <a href="#documentos">Documentos</a>
+    <a href="index.html">← Voltar ao Portal</a>
+  </div>
+</header>
+
+<main id="conteudo">
+
+<!-- HERO -->
+<section class="hero" id="topo">
+  <div class="hero__paper" aria-hidden="true"></div>
+  <div class="wrap hero__inner">
+    <div class="hero__copy">
+      <a href="index.html" class="portal-back reveal">
+        <svg viewBox="0 0 24 24"><path d="M19 12H5M5 12l7-7M5 12l7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Complexo Urucânia · Portal
+      </a>
+      <p class="eyebrow reveal">CAP 5.3 · Urucânia · Santa Cruz · Zona Oeste do Rio</p>
+      <h1 class="hero__title reveal">CMS Dr. Décio<br>do Amaral Filho</h1>
+      <p class="hero__subtitle reveal">
+        Equipe de <strong>Vigilância em Saúde Ambiental</strong> com base no CMS Dr. Décio do
+        Amaral Filho — coração do <strong>Complexo Urucânia</strong>. A unidade que dá nome ao
+        portal atende Urucânia, Saquassú, Vale dos Palmares, Lote 14 e adjacências desde 1988.
+      </p>
+      <div class="hero__actions reveal">
+        <a href="#documentos" class="btn btn--solid">Ver documentos</a>
+        <a href="#unidade" class="btn btn--ghost">A unidade</a>
+      </div>
+      <ul class="hero__stats reveal">
+        <li><span>1988</span>ano de fundação</li>
+        <li><span>4</span>equipes de saúde da família</li>
+        <li><span>9+</span>comunidades atendidas</li>
+      </ul>
+    </div>
+    <div class="hero__stamp-wrap" aria-hidden="true">
+      <svg class="hero__stamp" id="heroStamp" viewBox="0 0 220 220">
+        <defs>
+          <path id="arcTopD" d="M 30,120 A 90,90 0 0 1 190,120" />
+          <path id="arcBotD" d="M 38,148 A 84,84 0 0 0 182,148" />
+        </defs>
+        <circle cx="110" cy="110" r="98" fill="none" stroke="currentColor" stroke-width="3"/>
+        <circle cx="110" cy="110" r="82" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 4"/>
+        <text font-family="'IBM Plex Mono', monospace" font-size="12.5" font-weight="600" letter-spacing="2.6" fill="currentColor">
+          <textPath href="#arcTopD" startOffset="50%" text-anchor="middle">VIGILÂNCIA EM SAÚDE AMBIENTAL</textPath>
+        </text>
+        <text font-family="'IBM Plex Mono', monospace" font-size="11" font-weight="600" letter-spacing="2.2" fill="currentColor">
+          <textPath href="#arcBotD" startOffset="50%" text-anchor="middle">URUCÂNIA · RJ</textPath>
+        </text>
+        <text x="110" y="103" font-family="'Space Grotesk', sans-serif" font-size="34" font-weight="700" fill="currentColor" text-anchor="middle">ACE</text>
+        <text x="110" y="126" font-family="'IBM Plex Mono', monospace" font-size="10.5" font-weight="500" letter-spacing="2" fill="currentColor" text-anchor="middle">CMS DÉCIO</text>
+        <text x="110" y="143" font-family="'IBM Plex Mono', monospace" font-size="10.5" font-weight="500" letter-spacing="2" fill="currentColor" text-anchor="middle">AMARAL FILHO</text>
+        <line x1="78" y1="112" x2="142" y2="112" stroke="currentColor" stroke-width="1.2"/>
+      </svg>
+    </div>
+  </div>
+  <a href="#fazemos" class="hero__scroll-cue" aria-label="Rolar para o conteúdo">
+    <svg viewBox="0 0 24 24"><path d="M12 4v15M12 19l-6-6M12 19l6-6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+</section>
+
+<!-- O QUE FAZEMOS -->
+<section class="section" id="fazemos">
+  <div class="wrap">
+    <p class="eyebrow reveal">A rotina de campo</p>
+    <h2 class="section__title reveal">O que a equipe faz, todos os dias</h2>
+    <div class="routine">
+      <article class="routine__card reveal">
+        <span class="routine__num">01</span>
+        <h3>Reconhecimento geográfico</h3>
+        <p>Atualizamos o cadastro de imóveis por quarteirão em todo o território de Urucânia, Saquassú, Vale dos Palmares e demais comunidades do CMS.</p>
+      </article>
+      <article class="routine__card reveal">
+        <span class="routine__num">02</span>
+        <h3>Pesquisa larvária</h3>
+        <p>Vistoriamos imóveis residenciais, comerciais e pontos estratégicos (PE) em busca de focos do <em>Aedes aegypti</em> e <em>albopictus</em>.</p>
+      </article>
+      <article class="routine__card reveal">
+        <span class="routine__num">03</span>
+        <h3>Gestão das ovitrampas e EDLs</h3>
+        <p>Instalamos, monitoramos e coletamos ovitrampas e Estações Disseminadoras de Larvicida (EDL) distribuídas pelo território.</p>
+      </article>
+      <article class="routine__card reveal">
+        <span class="routine__num">04</span>
+        <h3>Orientação à população</h3>
+        <p>Educamos moradores sobre eliminação e proteção de criadouros em todos os bairros, com foco especial nas áreas de maior infestação.</p>
+      </article>
+      <article class="routine__card reveal">
+        <span class="routine__num">05</span>
+        <h3>Tratamento e notificação</h3>
+        <p>Aplicamos larvicida e inseticida conforme protocolo da SVS e registramos todas as ações nos boletins de campo (FAD-01, FAD-07, RTVA).</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- A UNIDADE -->
+<section class="section section--ink" id="unidade">
+  <div class="wrap unidade">
+    <div class="unidade__text">
+      <p class="eyebrow reveal">A unidade</p>
+      <h2 class="section__title reveal">CMS Dr. Décio<br>do Amaral Filho</h2>
+      <p class="reveal">
+        O CMS Dr. Décio do Amaral Filho é a mais antiga das três unidades do Complexo Urucânia,
+        inaugurada em <strong>05 de agosto de 1988</strong> no Conjunto Habitacional
+        <strong>Maestro Olímpio dos Santos</strong>, popularmente conhecido como
+        <strong>Urucânia</strong>, em Santa Cruz. A unidade leva o nome de <strong>Dr. Décio do
+        Amaral Filho</strong>, médico que atuou na região e foi referência de saúde pública para
+        as comunidades do entorno.
+      </p>
+      <p class="reveal">
+        Em novembro de 2000, o estado de conservação do prédio original — com corrosão nas
+        ferragens e risco de colapso — levou à sua <strong>interdição e demolição</strong>. De
+        dezembro de 2000 a maio de 2003 a unidade funcionou em <strong>containers</strong> no pátio
+        do CIEP Alberto Pasqualini. Em <strong>junho de 2003</strong>, o novo prédio reconstruído
+        foi inaugurado, restabelecendo o atendimento integral à população.
+      </p>
+      <p class="reveal">
+        A partir de 2008, com o novo modelo da Estratégia de Saúde da Família, o CMS passou a
+        contar com <strong>5 equipes de ESF</strong> (atualmente 4), além de equipe de Saúde Bucal
+        e o NASF — integrando o cuidado clínico às ações de vigilância em saúde ambiental realizadas
+        pelos ACEs no território.
+      </p>
+
+      <!-- Timeline -->
+      <div class="timeline reveal">
+        <div class="timeline__item">
+          <div class="timeline__line"><div class="timeline__dot"></div><div class="timeline__connector"></div></div>
+          <span class="timeline__year">1988</span>
+          <div class="timeline__text"><h4>Inauguração</h4><p>CMS Dr. Décio do Amaral Filho abre suas portas no Conj. Urucânia em 05 de agosto.</p></div>
+        </div>
+        <div class="timeline__item">
+          <div class="timeline__line"><div class="timeline__dot"></div><div class="timeline__connector"></div></div>
+          <span class="timeline__year">2000</span>
+          <div class="timeline__text"><h4>Interdição do prédio</h4><p>Corrosão estrutural grave leva à interdição e posterior demolição do edifício original.</p></div>
+        </div>
+        <div class="timeline__item">
+          <div class="timeline__line"><div class="timeline__dot"></div><div class="timeline__connector"></div></div>
+          <span class="timeline__year">2001–03</span>
+          <div class="timeline__text"><h4>Funcionamento em containers</h4><p>Atendimento mantido em containers no pátio do CIEP Alberto Pasqualini.</p></div>
+        </div>
+        <div class="timeline__item">
+          <div class="timeline__line"><div class="timeline__dot"></div><div class="timeline__connector"></div></div>
+          <span class="timeline__year">2003</span>
+          <div class="timeline__text"><h4>Novo prédio inaugurado</h4><p>Conclusão das obras em junho de 2003 — unidade reconstruída e ampliada.</p></div>
+        </div>
+        <div class="timeline__item">
+          <div class="timeline__line"><div class="timeline__dot"></div><div class="timeline__connector"></div></div>
+          <span class="timeline__year">2008+</span>
+          <div class="timeline__text"><h4>Estratégia de Saúde da Família</h4><p>Implantação das equipes ESF — modelo integrado com Vigilância em Saúde Ambiental.</p></div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="ficha reveal" aria-label="Dados da unidade">
+      <div class="ficha__head">FICHA DA UNIDADE</div>
+      <dl>
+        <div><dt>Unidade</dt><dd>CMS Dr. Décio do Amaral Filho</dd></div>
+        <div><dt>Endereço</dt><dd>R. Cilon Cunha Brum, S/N — Urucânia, Santa Cruz, RJ</dd></div>
+        <div><dt>CEP</dt><dd>23.573-400</dd></div>
+        <div><dt>CNES</dt><dd>2708183</dd></div>
+        <div><dt>Telefone</dt><dd>(21) 3158-5217</dd></div>
+        <div><dt>Área programática</dt><dd>CAP / AP 5.3</dd></div>
+        <div><dt>Horário</dt><dd>Seg–Sex: 07h às 20h · Sáb: 08h às 12h</dd></div>
+        <div><dt>Fundação</dt><dd>05/08/1988</dd></div>
+        <div><dt>Reconstrução</dt><dd>Junho de 2003</dd></div>
+        <div><dt>Equipes ESF</dt><dd>4 equipes · 2 Saúde Bucal</dd></div>
+      </dl>
+    </aside>
+  </div>
+</section>
+
+<!-- TERRITÓRIO -->
+<section class="section" id="territorio">
+  <div class="wrap">
+    <p class="eyebrow reveal">Área de atuação</p>
+    <h2 class="section__title reveal">Território do CMS Décio</h2>
+    <p class="section__lead reveal">
+      A área de abrangência da unidade se estende pelas seguintes comunidades — incluindo o
+      <strong>Lote 14</strong>, base da equipe de Vigilância em Saúde Ambiental.
+    </p>
+    <div class="territory-list reveal">
+      <span class="territory-tag">Conj. Urucânia</span>
+      <span class="territory-tag">Saquassú</span>
+      <span class="territory-tag">Vale dos Palmares</span>
+      <span class="territory-tag">Jardim Nova Urucânia</span>
+      <span class="territory-tag">Coqueiral</span>
+      <span class="territory-tag">Jardim Estrela Dalva</span>
+      <span class="territory-tag">Lote 14</span>
+      <span class="territory-tag">Dreno</span>
+      <span class="territory-tag">Barro Vermelho</span>
+    </div>
+
+    <div class="liraa" style="margin-top:44px;">
+      <article class="liraa__card reveal">
+        <span class="liraa__tag">LIMITE NORTE</span>
+        <strong>Estrada de Urucânia</strong>
+        <span>Da Rua São João até a Estação Ferroviária Tancredo Neves</span>
+      </article>
+      <article class="liraa__card reveal">
+        <span class="liraa__tag">TRANSPORTE</span>
+        <strong>Linhas 753 e 868</strong>
+        <span>Ônibus com parada próxima à unidade · Ramal Santa Cruz</span>
+      </article>
+      <article class="liraa__card reveal">
+        <span class="liraa__tag">REFERÊNCIA</span>
+        <strong>CIEP Alberto Pasqualini</strong>
+        <span>Ponto de referência local adjacente à unidade</span>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- DOCUMENTOS -->
+<section class="section section--muted" id="documentos">
+  <div class="wrap">
+    <p class="eyebrow reveal">Arquivos</p>
+    <h2 class="section__title reveal">Documentos e boletins para baixar</h2>
+    <p class="section__lead reveal">Modelos em branco, prontos para imprimir ou preencher. Toque em visualizar para conferir antes de baixar.</p>
+
+    <div class="doc-toolbar reveal">
+      <div class="doc-filters" role="tablist">
+        <button class="pill is-active" data-filter="all" role="tab" aria-selected="true">Todos <span>12</span></button>
+        <button class="pill" data-filter="campo" role="tab" aria-selected="false">Boletins de campo <span>7</span></button>
+        <button class="pill" data-filter="admin" role="tab" aria-selected="false">Administrativo <span>4</span></button>
+        <button class="pill" data-filter="planejamento" role="tab" aria-selected="false">Planejamento <span>1</span></button>
+      </div>
+      <label class="doc-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input type="text" id="docSearch" placeholder="Buscar documento…" aria-label="Buscar documento">
+      </label>
+    </div>
+
+    <p class="doc-empty" id="docEmpty" hidden>Nenhum documento encontrado.</p>
+
+    <div class="doc-grid" id="docGrid">
+
+      <article class="doc-card reveal" data-cat="campo" data-search="fad-01 produção diária boletim campo aedes aegypti quarteirão depósitos amostras">
+        <span class="doc-card__stamp">FAD-01</span>
+        <h3>Produção Diária</h3>
+        <p>Boletim diário das atividades de campo: quarteirões trabalhados, depósitos inspecionados, eliminados e tratados por tipo (A1 a E), e amostras coletadas.</p>
+        <div class="doc-card__actions">
+          <button class="btn btn--ghost btn--sm" data-preview="assets/docs/fad-01-producao-diaria.pdf" data-title="FAD-01 — Produção Diária">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
+            Visualizar
+          </button>
+          <a class="btn btn--solid btn--sm" href="assets/docs/fad-01-producao-diaria.pdf" download>
+            <svg viewBox="0 0 24 24"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Baixar
+          </a>
+        </div>
+      </article>
+
+      <article class="doc-card reveal" data-cat="campo" data-search="fad-07 resumo semanal visitas absenteísmo larvicida saldo">
+        <span class="doc-card__stamp">FAD-07</span>
+        <h3>Resumo Semanal</h3>
+        <p>Consolida a semana de trabalho: imóveis tratados, pendências, absenteísmo da equipe (ACE/dia) e saldo de inseticida e larvicida.</p>
+        <div class="doc-card__actions">
+          <button class="btn btn--ghost btn--sm" data-preview="assets/docs/fad-07-resumo-semanal.pdf" data-title="FAD-07 — Resumo Semanal">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
+            Visualizar
+          </button>
+          <a class="btn btn--solid btn--sm" href="assets/docs/fad-07-resumo-semanal.pdf" download>
+            <svg viewBox="0 0 24 24"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Baixar
+          </a>
+        </div>
+      </article>
+
+      <article class="doc-card reveal" data-cat="campo" data-search="fad-05 reconhecimento geográfico logradouro imóvel pendência quarteirão">
+        <span class="doc-card__stamp">FAD-05</span>
+        <h3>Reconhecimento Geográfico</h3>
+        <p>Cadastro de logradouros por quarteirão — tipo de imóvel e pendências (fechado, recusado, abandonado, vazio) que orientam o ciclo.</p>
+        <div class="doc-card__actions">
+          <button class="btn btn--ghost btn--sm" data-preview="assets/docs/boletim-reconhecimento-geografico.pdf" data-title="FAD-05 — Reconhecimento Geográfico">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
+            Visualizar
+          </button>
+          <a class="btn btn--solid btn--sm" href="assets/docs/boletim-reconhecimento-geografico.pdf" download>
+            <svg viewBox="0 0 24 24"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Baixar
+          </a>
+        </div>
+      </article>
+
+      <article class="doc-card reveal" data-cat="campo" data-search="liraa levantamento rápido índice infestação predial laboratório recipientes">
+        <span class="doc-card__stamp">LIRAa</span>
+        <h3>Levantamento Rápido de Índice</h3>
+        <p>Boletim de campo e laboratório do LIRAa: imóveis vistoriados, recipientes com foco e identificação laboratorial de <em>Aedes</em>.</p>
+        <div class="doc-card__actions">
+          <button class="btn btn--ghost btn--sm" data-preview="assets/docs/boletim-liraa.pdf" data-title="LIRAa — Campo e Laboratório">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
+            Visualizar
+          </button>
+          <a class="btn btn--solid btn--sm" href="assets/docs/boletim-liraa.pdf" download>
+            <svg viewBox="0 0 24 24"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Baixar
+          </a>
+        </div>
+      </article>
+
+      <article class="doc-card reveal" data-cat="campo" data-search="edl estação disseminadora larvicida pote nível água foco larvas pupas">
+        <span class="doc-card__stamp">EDL</span>
+        <h3>Estação Disseminadora de Larvicida</h3>
+        <p>Acompanhamento das EDLs: situação do imóvel e do pote, nível da água e presença de foco, larvas ou pupas.</p>
+        <div class="doc-card__actions">
+          <button class="btn btn--ghost btn--sm" data-preview="assets/docs/edl-boletim-larvicida.pdf" data-title="EDL — Boletim de Acompanhamento">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
+            Visualizar
+          </button>
+          <a class="btn btn--solid btn--sm" href="assets/docs/edl-boletim-larvicida.pdf" download>
+            <svg viewBox="0 0 24 24"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Baixar
+          </a>
+        </div>
+      </article>
+
+      <article class="doc-card reveal" data-cat="campo" data-search="relatório técnico vigilância ambiental arboviroses bloqueio 1746 sinan">
+        <span class="doc-card__stamp">RTVA</span>
+        <h3>Relatório Técnico de Vigilância</h3>
+        <p>Relatório para bloqueios e atendimentos (1746, Sinan, PE) — descreve a atividade, depósitos por tipo e amostras positivas para <em>Aedes</em>.</p>
+        <div class="doc-card__actions">
+          <button class="btn btn--ghost btn--sm" data-preview="assets/docs/relatorio-tecnico-arboviroses.pdf" data-title="RTVA — Vigilância Ambiental, Arboviroses">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
+            Visualizar
+          </button>
+          <a class="btn btn--solid btn--sm" href="assets/docs/relatorio-tecnico-arboviroses.pdf" download>
+            <svg viewBox="0 0 24 24"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Baixar
+          </a>
+        </div>
+      </article>
+
+      <article class="doc-card reveal" data-cat="campo" data-search="peba controle semanal território atividade pendência programação trabalho">
+        <span class="doc-card__stamp">CTRL</span>
+        <h3>Controle Semanal ("Peba")</h3>
+        <p>Quadro-resumo semanal: atividade de campo, depósitos, pendências e programação de trabalho (H/D) por dia.</p>
+        <div class="doc-card__actions">
+          <button class="btn btn--ghost btn--sm" data-preview="assets/docs/peba-controle-semanal.pdf" data-title="Controle Semanal — &quot;Peba&quot;">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
+            Visualizar
+          </button>
+          <a class="btn btn--solid btn--sm" href="assets/docs/peba-controle-semanal.pdf" download>
+            <svg viewBox="0 0 24 24"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Baixar
+          </a>
+        </div>
+      </article>
+
+      <article class="doc-card reveal" data-cat="admin" data-search="licença especial licença prêmio requerimento chefia">
+        <span class="doc-card__stamp">RH-01</span>
+        <h3>Licença Especial</h3>
+        <p>Requerimento de licença especial (licença-prêmio) à chefia imediata, com o período pretendido de usufruto.</p>
+        <div class="doc-card__actions">
+          <button class="btn btn--ghost btn--sm" data-preview="assets/docs/requerimento-licenca-especial.pdf" data-title="Requerimento de Licença Especial">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
+            Visualizar
+          </button>
+          <a class="btn btn--solid btn--sm" href="assets/docs/requerimento-licenca-especial.pdf" download>
+            <svg viewBox="0 0 24 24"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Baixar
+          </a>
+        </div>
+      </article>
+
+      <article class="doc-card reveal" data-cat="admin" data-search="férias solicitação períodos lei complementar 276">
+        <span class="doc-card__stamp">RH-02</span>
+        <h3>Solicitação de Férias</h3>
+        <p>Pedido de férias em até 3 períodos conforme a Lei Complementar nº 276/2024 — um deles com mínimo de 14 dias corridos.</p>
+        <div class="doc-card__actions">
+          <button class="btn btn--ghost btn--sm" data-preview="assets/docs/requerimento-ferias.pdf" data-title="Solicitação de Férias">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
+            Visualizar
+          </button>
+          <a class="btn btn--solid btn--sm" href="assets/docs/requerimento-ferias.pdf" download>
+            <svg viewBox="0 0 24 24"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Baixar
+          </a>
+        </div>
+      </article>
+
+      <article class="doc-card reveal" data-cat="admin" data-search="ficha descritiva informações complementares atividades siass ministério saúde">
+        <span class="doc-card__stamp">MS-01</span>
+        <h3>Ficha Descritiva 2026</h3>
+        <p>Informações complementares sobre as atividades do servidor — modelo atualizado para 2026, usado junto ao SIASS/Ministério da Saúde.</p>
+        <div class="doc-card__actions">
+          <button class="btn btn--ghost btn--sm" data-preview="assets/docs/ficha-descritiva-2026.pdf" data-title="Ficha Descritiva 2026">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
+            Visualizar
+          </button>
+          <a class="btn btn--solid btn--sm" href="assets/docs/ficha-descritiva-2026.pdf" download>
+            <svg viewBox="0 0 24 24"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Baixar
+          </a>
+        </div>
+      </article>
+
+      <article class="doc-card reveal" data-cat="admin" data-search="declaração anual permanência combate controle endemias anexo ii">
+        <span class="doc-card__stamp">MS-02</span>
+        <h3>Declaração de Permanência</h3>
+        <p>Anexo II — declaração anual de permanência nas atividades de combate e controle de endemias (Lei nº 11.784/2008).</p>
+        <div class="doc-card__actions">
+          <button class="btn btn--ghost btn--sm" data-preview="assets/docs/anexo-ii-declaracao-permanencia.pdf" data-title="Anexo II — Declaração de Permanência">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
+            Visualizar
+          </button>
+          <a class="btn btn--solid btn--sm" href="assets/docs/anexo-ii-declaracao-permanencia.pdf" download>
+            <svg viewBox="0 0 24 24"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Baixar
+          </a>
+        </div>
+      </article>
+
+      <article class="doc-card doc-card--accent reveal" data-cat="planejamento" data-search="calendário epidemiológico 2026 semanas liraa ovitrampa svs rua">
+        <span class="doc-card__stamp">SVS</span>
+        <h3>Calendário Epidemiológico 2026</h3>
+        <p>Semanas epidemiológicas, ciclos de rotina, colocação/retirada de ovitrampa e as 3 rodadas do LIRAa.</p>
+        <div class="doc-card__actions">
+          <button class="btn btn--ghost btn--sm" data-preview="assets/docs/calendario-epidemiologico-2026.pdf" data-title="Calendário Epidemiológico 2026">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
+            Visualizar
+          </button>
+          <a class="btn btn--solid btn--sm" href="assets/docs/calendario-epidemiologico-2026.pdf" download>
+            <svg viewBox="0 0 24 24"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Baixar
+          </a>
+        </div>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap footer__inner">
+    <div>
+      <span class="footer__brand">CMS Décio do Amaral Filho · CAP 5.3 · Vigilância em Saúde Ambiental</span>
+      <p>R. Cilon Cunha Brum, S/N — Urucânia, Santa Cruz, Zona Oeste, Rio de Janeiro. CNES 2708183.</p>
+    </div>
+    <div class="footer__meta">
+      <p>Página de apoio organizada pela equipe. Sem vínculo oficial com a Prefeitura do Rio — uso interno.</p>
+      <a href="index.html" class="footer__top">← Voltar ao Portal</a>
+    </div>
+  </div>
+</footer>
+
+<!-- MODAL -->
+<div class="modal" id="pdfModal" aria-hidden="true">
+  <div class="modal__backdrop" data-close></div>
+  <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal__bar">
+      <span id="modalTitle">Pré-visualização</span>
+      <div class="modal__bar-actions">
+        <a id="modalOpenNew" href="#" target="_blank" rel="noopener">Abrir em nova guia</a>
+        <button class="modal__close" data-close aria-label="Fechar">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+    <iframe id="modalFrame" title="Pré-visualização do documento"></iframe>
+  </div>
+</div>
+
+<button class="back-to-top" id="backToTop" aria-label="Voltar ao topo" hidden>
+  <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</button>
+
+<script src="js/script.js"></script>
+</body>
+</html>

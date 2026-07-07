@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Complexo Urucânia · Vigilância em Saúde Ambiental — CAP 5.3</title>
+<meta name="description" content="Portal dos Agentes de Combate às Endemias do Complexo Urucânia — CAP 5.3, Zona Oeste do Rio de Janeiro. Três unidades, um território.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+.portal-hero{background:var(--ink);padding-block:80px 100px;position:relative;overflow:hidden;color:#EDEFE6;}
+.portal-hero__bg{position:absolute;inset:0;opacity:.08;background-image:linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px);background-size:36px 36px;-webkit-mask-image:linear-gradient(to bottom,black,transparent 88%);mask-image:linear-gradient(to bottom,black,transparent 88%);}
+.portal-hero__inner{position:relative;z-index:1;display:grid;grid-template-columns:1fr auto;gap:40px;align-items:center;}
+.portal-title{font-family:var(--font-display);font-size:clamp(2.4rem,5vw,4rem);line-height:1.1;font-weight:700;margin:0 0 18px;color:#fff;}
+.portal-sub{font-size:1.08rem;color:#C8D6CF;max-width:56ch;line-height:1.65;margin:0 0 28px;}
+.portal-badge{font-family:var(--font-mono);font-size:.8rem;font-weight:600;letter-spacing:.08em;padding:7px 14px;border:1.5px solid rgba(255,255,255,.2);border-radius:999px;color:rgba(255,255,255,.7);display:inline-block;margin-right:8px;margin-bottom:8px;}
+.portal-stamp{width:min(220px,60vw);height:auto;color:rgba(255,255,255,.15);}
+
+/* ── Nav links ──────────────────────────── */
+.portal-nav{padding-block:20px;border-bottom:1px solid var(--line);background:var(--paper-rai);}
+.portal-nav__inner{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.pnav{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:.88rem;padding:9px 16px;border-radius:999px;border:1.5px solid var(--line);color:var(--ink);background:var(--paper-rai);transition:all .18s;white-space:nowrap;}
+.pnav svg{width:15px;height:15px;flex-shrink:0;}
+.pnav:hover,.pnav:focus{background:var(--ink);border-color:var(--ink);color:#fff;}
+.pnav--primary{background:var(--carimbo);border-color:var(--carimbo);color:#fff;}
+.pnav--primary:hover{background:var(--carimbo-d);}
+
+/* ── Today strip ────────────────────────── */
+.today-strip{background:linear-gradient(135deg,rgba(42,63,143,.06),rgba(42,63,143,.02));border-bottom:1px solid rgba(42,63,143,.15);padding-block:14px;}
+.today-strip__inner{display:flex;gap:24px;align-items:center;flex-wrap:wrap;}
+.today-item dt{font-family:var(--font-mono);font-size:9.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);}
+.today-item dd{font-weight:700;font-size:1rem;margin:0;color:var(--ink);}
+.today-divider{width:1px;height:32px;background:var(--line);}
+.today-se-badge{font-family:var(--font-mono);font-size:.78rem;font-weight:600;padding:4px 12px;border-radius:999px;background:rgba(42,63,143,.12);color:#2A3F8F;border:1px solid rgba(42,63,143,.2);}
+
+/* ── Unit cards ─────────────────────────── */
+.unit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px;}
+.unit-card{border-radius:18px;overflow:hidden;border:1px solid var(--line);display:flex;flex-direction:column;text-decoration:none;color:inherit;transition:transform .25s,box-shadow .25s;}
+.unit-card:hover{transform:translateY(-5px);box-shadow:0 20px 48px -20px rgba(18,39,34,.38);}
+.unit-card__hd{padding:26px 24px 20px;color:#fff;position:relative;overflow:hidden;}
+.unit-card__hd::before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.1),transparent 60%);}
+.unit-card--lenice .unit-card__hd{background:linear-gradient(135deg,#1F2F6E,#2A3F8F);}
+.unit-card--lourenco .unit-card__hd{background:linear-gradient(135deg,#0F4A26,#166434);}
+.unit-card--decio .unit-card__hd{background:linear-gradient(135deg,#78350F,#92400E);}
+.unit-card__tag{font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:.1em;opacity:.75;margin-bottom:10px;}
+.unit-card__name{font-family:var(--font-display);font-size:1.25rem;font-weight:700;line-height:1.25;}
+.unit-card__bd{padding:20px 24px;flex:1;background:var(--paper-rai);border-top:1px solid var(--line);}
+.unit-card__bd p{font-size:.9rem;color:var(--muted);line-height:1.6;margin:0 0 16px;}
+.unit-meta{display:flex;flex-direction:column;gap:5px;margin-bottom:18px;}
+.unit-meta dt{font-family:var(--font-mono);font-size:9.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);}
+.unit-meta dd{font-size:.88rem;font-weight:600;margin:0;}
+.unit-cta{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:.88rem;padding:10px 16px;border-radius:999px;border:1.5px solid var(--ink);color:var(--ink);transition:all .2s;}
+.unit-card:hover .unit-cta{background:var(--ink);color:#fff;}
+
+/* ── Tools section ──────────────────────── */
+.tools-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;}
+.tool-card{border-radius:14px;border:1px solid var(--line);padding:20px;background:var(--paper-rai);text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:10px;transition:transform .2s,box-shadow .2s,border-color .2s;}
+.tool-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-sm);border-color:var(--carimbo);}
+.tool-card__icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.tool-card__icon svg{width:20px;height:20px;}
+.tool-card__title{font-family:var(--font-display);font-weight:700;font-size:1rem;margin:0;}
+.tool-card__desc{font-size:.85rem;color:var(--muted);line-height:1.55;margin:0;flex:1;}
+.tool-card__arrow{font-family:var(--font-mono);font-size:.75rem;font-weight:600;color:var(--carimbo);margin-top:auto;}
+
+/* ── About CAP ──────────────────────────── */
+.portal-about{background:var(--ink);color:#EDEFE6;padding-block:80px;}
+.portal-about__inner{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:start;}
+.portal-about p{color:#C8D6CF;font-size:1.02rem;margin:0 0 16px;line-height:1.65;}
+.portal-about strong{color:#fff;}
+.cap-stats{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.cap-stat{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:18px;}
+.cap-stat__num{font-family:var(--font-mono);font-size:1.7rem;font-weight:600;color:#fff;display:block;}
+.cap-stat__label{font-size:.8rem;color:#C8D6CF;margin-top:4px;}
+
+/* ── Sheets mini-banner ─────────────────── */
+.sheets-banner{background:linear-gradient(135deg,rgba(42,63,143,.06),rgba(22,100,52,.04));border:1px solid rgba(42,63,143,.2);border-radius:16px;padding:22px 26px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;}
+.sheets-banner__text h3{font-family:var(--font-display);font-size:1.05rem;margin:0 0 4px;}
+.sheets-banner__text p{font-size:.88rem;color:var(--muted);margin:0;}
+
+@media(max-width:880px){
+  .portal-hero__inner{grid-template-columns:1fr;}
+  .portal-stamp{display:none;}
+  .portal-about__inner{grid-template-columns:1fr;}
+}
+@media(max-width:640px){.portal-nav__inner{gap:6px;}}
+</style>
+</head>
+<body>
+
+<a class="skip-link" href="#unidades">Pular para as unidades</a>
+
+<!-- NAV -->
+<header class="nav" id="nav">
+  <div class="nav__inner wrap">
+    <a href="#topo" class="nav__brand">
+      <span class="nav__brand-mark"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="20" cy="20" r="10.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.5 2.5"/></svg></span>
+      <span class="nav__brand-text">Complexo Urucânia<small>Vigilância em Saúde Ambiental · CAP 5.3</small></span>
+    </a>
+    <nav class="nav__links" aria-label="Navegação">
+      <a href="#unidades">Unidades</a>
+      <a href="#ferramentas">Ferramentas</a>
+      <a href="#sobre">CAP 5.3</a>
+    </nav>
+    <a href="agentes.html" class="btn btn--solid btn--sm nav__cta">Buscar agentes</a>
+    <button class="nav__toggle" id="navToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="navMobile">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+  <div class="nav__mobile" id="navMobile">
+    <a href="#unidades">Unidades</a>
+    <a href="agentes.html">Busca de agentes</a>
+    <a href="calendario.html">Calendário</a>
+    <a href="cursos.html">Cursos</a>
+    <a href="#sobre">CAP 5.3</a>
+  </div>
+</header>
+
+<!-- HERO -->
+<section class="portal-hero" id="topo">
+  <div class="portal-hero__bg" aria-hidden="true"></div>
+  <div class="wrap portal-hero__inner">
+    <div>
+      <p class="eyebrow reveal" style="color:#86EFAC;">Prefeitura Municipal do Rio de Janeiro · SMS · CAP 5.3</p>
+      <h1 class="portal-title reveal">Complexo<br>Urucânia</h1>
+      <p class="portal-sub reveal">Portal dos <strong>Agentes de Combate às Endemias</strong> da Vigilância em Saúde Ambiental. Três unidades, um território — Zona Oeste do Rio de Janeiro.</p>
+      <div class="reveal">
+        <span class="portal-badge">ACE · Aedes aegypti</span>
+        <span class="portal-badge">LIRAa 2026</span>
+        <span class="portal-badge">Santa Cruz · Paciência</span>
+        <span class="portal-badge">Apoio Técnico: Jorge</span>
+      </div>
+    </div>
+    <svg class="portal-stamp" aria-hidden="true" viewBox="0 0 220 220">
+      <defs>
+        <path id="arcP" d="M 30,120 A 90,90 0 0 1 190,120"/>
+        <path id="arcP2" d="M 38,148 A 84,84 0 0 0 182,148"/>
+      </defs>
+      <circle cx="110" cy="110" r="98" fill="none" stroke="currentColor" stroke-width="3"/>
+      <circle cx="110" cy="110" r="82" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 4"/>
+      <text font-family="'IBM Plex Mono',monospace" font-size="12.5" font-weight="600" letter-spacing="2.6" fill="currentColor"><textPath href="#arcP" startOffset="50%" text-anchor="middle">COMPLEXO URUCÂNIA · CAP 5.3</textPath></text>
+      <text font-family="'IBM Plex Mono',monospace" font-size="11" font-weight="600" letter-spacing="2.2" fill="currentColor"><textPath href="#arcP2" startOffset="50%" text-anchor="middle">ZONA OESTE · RIO DE JANEIRO</textPath></text>
+      <text x="110" y="103" font-family="'Space Grotesk',sans-serif" font-size="30" font-weight="700" fill="currentColor" text-anchor="middle">ACE</text>
+      <text x="110" y="128" font-family="'IBM Plex Mono',monospace" font-size="11" font-weight="500" letter-spacing="2.5" fill="currentColor" text-anchor="middle">VSA · 2026</text>
+      <line x1="78" y1="112" x2="142" y2="112" stroke="currentColor" stroke-width="1.2"/>
+    </svg>
+  </div>
+</section>
+
+<!-- QUICK NAV -->
+<nav class="portal-nav" aria-label="Atalhos">
+  <div class="wrap portal-nav__inner">
+    <a href="agentes.html" class="pnav pnav--primary">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+      Buscar Agentes
+    </a>
+    <a href="calendario.html" class="pnav">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 2v4M16 2v4M3 10h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      Calendário 2026
+    </a>
+    <a href="cursos.html" class="pnav">
+      <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Cursos
+    </a>
+    <a href="lenice.html" class="pnav">
+      <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+      CF Lenice
+    </a>
+    <a href="lourenco.html" class="pnav">
+      <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+      CF Lourenço
+    </a>
+    <a href="decio.html" class="pnav">
+      <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+      CMS Décio
+    </a>
+    <a href="assets/docs/complexo-urucania-planilha.xlsx" download class="pnav">
+      <svg viewBox="0 0 24 24"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Planilha Modelo
+    </a>
+  </div>
+</nav>
+
+<!-- TODAY STRIP -->
+<div class="today-strip">
+  <div class="wrap today-strip__inner">
+    <dl class="today-item"><dt>Hoje</dt><dd id="todayStr">—</dd></dl>
+    <div class="today-divider"></div>
+    <dl class="today-item"><dt>Semana Epidemiológica</dt><dd id="todaySE">—</dd></dl>
+    <div class="today-divider"></div>
+    <dl class="today-item"><dt>Próximo evento</dt><dd id="nextEvt">—</dd></dl>
+    <a href="calendario.html" class="today-se-badge" id="calLink">Ver calendário →</a>
+  </div>
+</div>
+
+<!-- UNIDADES -->
+<section class="section" id="unidades">
+  <div class="wrap">
+    <p class="eyebrow reveal">As três unidades</p>
+    <h2 class="section__title reveal">Escolha sua unidade</h2>
+    <p class="section__lead reveal">Cada clínica tem sua própria página com equipe, histórico e documentos para download.</p>
+    <br>
+    <div class="unit-grid">
+
+      <a href="lenice.html" class="unit-card unit-card--lenice reveal">
+        <div class="unit-card__hd">
+          <p class="unit-card__tag">CAP 5.3 · LOTE 14 · SANTA CRUZ</p>
+          <h2 class="unit-card__name">CF Lenice Maria<br>Monteiro Coelho</h2>
+        </div>
+        <div class="unit-card__bd">
+          <p>Sede do Lote 14. Atende Santa Cruz e Paciência — inaugurada em 13 de junho de 2010. 7 ACEs, 15 ovitrampas, CUS 5309.</p>
+          <dl class="unit-meta">
+            <div><dt>Endereço</dt><dd>R. Carlos Marighela, 32 — Saquassú, SC</dd></div>
+            <div><dt>CUS / Estrato</dt><dd>5309 / 5316</dd></div>
+          </dl>
+          <span class="unit-cta">Acessar página <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </div>
+      </a>
+
+      <a href="lourenco.html" class="unit-card unit-card--lourenco reveal">
+        <div class="unit-card__hd">
+          <p class="unit-card__tag">CAP 5.3 · PACIÊNCIA</p>
+          <h2 class="unit-card__name">CF Lourenço<br>de Mello</h2>
+        </div>
+        <div class="unit-card__bd">
+          <p>Inaugurada em julho de 2010. Atende ~20 mil pessoas nas comunidades de Vila Alzira, Jardim Vitória e Bairro Farias.</p>
+          <dl class="unit-meta">
+            <div><dt>Endereço</dt><dd>R. Cel. Tito Porto Carrero, S/N — Paciência</dd></div>
+            <div><dt>CNES / CUS</dt><dd>6572014 / 5302</dd></div>
+          </dl>
+          <span class="unit-cta">Acessar página <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </div>
+      </a>
+
+      <a href="decio.html" class="unit-card unit-card--decio reveal">
+        <div class="unit-card__hd">
+          <p class="unit-card__tag">CAP 5.3 · URUCÂNIA · SANTA CRUZ</p>
+          <h2 class="unit-card__name">CMS Dr. Décio<br>do Amaral Filho</h2>
+        </div>
+        <div class="unit-card__bd">
+          <p>Centro Municipal de Saúde desde 1988, reconstruído em 2003. Abrange Urucânia, Saquassú, Lote 14 e mais 6 comunidades.</p>
+          <dl class="unit-meta">
+            <div><dt>Endereço</dt><dd>R. Cilon Cunha Brum, S/N — Urucânia, SC</dd></div>
+            <div><dt>CNES / CUS</dt><dd>2708183 / 5310</dd></div>
+          </dl>
+          <span class="unit-cta">Acessar página <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </div>
+      </a>
+
+    </div>
+  </div>
+</section>
+
+<!-- FERRAMENTAS -->
+<section class="section section--muted" id="ferramentas">
+  <div class="wrap">
+    <p class="eyebrow reveal">Ferramentas</p>
+    <h2 class="section__title reveal">Acesso rápido</h2>
+    <p class="section__lead reveal">Pesquise agentes, acompanhe o calendário, acesse cursos e faça download de documentos.</p>
+    <br>
+    <div class="tools-grid">
+
+      <a href="agentes.html" class="tool-card reveal">
+        <div class="tool-card__icon" style="background:rgba(42,63,143,.1);">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" stroke="#2A3F8F" stroke-width="2" fill="none"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke="#2A3F8F" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+        </div>
+        <h3 class="tool-card__title">Busca de Agentes</h3>
+        <p class="tool-card__desc">Pesquise por nome, matrícula, território, quadra, EDL ou ovitrampa. Dados ao vivo via Google Sheets.</p>
+        <span class="tool-card__arrow">Acessar →</span>
+      </a>
+
+      <a href="calendario.html" class="tool-card reveal">
+        <div class="tool-card__icon" style="background:rgba(220,38,38,.1);">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" stroke="#DC2626" stroke-width="2" fill="none"/><path d="M8 2v4M16 2v4M3 10h18" stroke="#DC2626" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16" r="2" fill="#DC2626"/></svg>
+        </div>
+        <h3 class="tool-card__title">Calendário 2026</h3>
+        <p class="tool-card__desc">52 semanas epidemiológicas com destaque para a semana atual, rodadas LIRAa e ciclos de ovitrampa.</p>
+        <span class="tool-card__arrow">Acessar →</span>
+      </a>
+
+      <a href="cursos.html" class="tool-card reveal">
+        <div class="tool-card__icon" style="background:rgba(22,100,52,.1);">
+          <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="#166434" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <h3 class="tool-card__title">Cursos</h3>
+        <p class="tool-card__desc">Capacitações disponíveis para ACEs — online, presencial e híbrido. Preview dos 5 mais recentes.</p>
+        <span class="tool-card__arrow">Acessar →</span>
+      </a>
+
+      <a href="assets/docs/complexo-urucania-planilha.xlsx" download class="tool-card reveal">
+        <div class="tool-card__icon" style="background:rgba(124,58,237,.1);">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke="#7C3AED" stroke-width="2" fill="none"/><polyline points="14 2 14 8 20 8" stroke="#7C3AED" stroke-width="2" fill="none"/><path d="M12 13v6m0 0-3-3m3 3 3-3" stroke="#7C3AED" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+        <h3 class="tool-card__title">Planilha Modelo</h3>
+        <p class="tool-card__desc">Template .xlsx com todas as abas: Agentes, Dados, EDLs, Ovitrampas, Cursos e Calendário. Importe no Google Sheets.</p>
+        <span class="tool-card__arrow">Baixar .xlsx →</span>
+      </a>
+
+      <a href="lenice.html#documentos" class="tool-card reveal">
+        <div class="tool-card__icon" style="background:rgba(146,64,14,.1);">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke="#92400E" stroke-width="2" fill="none"/><polyline points="14 2 14 8 20 8" stroke="#92400E" stroke-width="2" fill="none"/><line x1="16" y1="13" x2="8" y2="13" stroke="#92400E" stroke-width="2" stroke-linecap="round"/><line x1="16" y1="17" x2="8" y2="17" stroke="#92400E" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+        <h3 class="tool-card__title">Documentos</h3>
+        <p class="tool-card__desc">FAD-01, FAD-07, EDL, LIRAa, boletins de campo, requerimentos de férias e licença especial para download.</p>
+        <span class="tool-card__arrow">Ver documentos →</span>
+      </a>
+
+      <div class="tool-card reveal" style="cursor:default;">
+        <div class="tool-card__icon" style="background:rgba(18,39,34,.08);">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="var(--muted)" stroke-width="2" fill="none"/><path d="M12 8v5l3 2" stroke="var(--muted)" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+        <h3 class="tool-card__title" style="color:var(--muted);">Apoio Técnico</h3>
+        <p class="tool-card__desc"><strong>Jorge</strong> — apoio técnico das três equipes: CF Lenice Maria Monteiro Coelho, CF Lourenço de Mello e CMS Dr. Décio do Amaral Filho.</p>
+        <span class="tool-card__arrow" style="color:var(--muted);">CAP 5.3 · Zona Oeste</span>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- SOBRE CAP 5.3 -->
+<section class="portal-about" id="sobre">
+  <div class="wrap portal-about__inner">
+    <div>
+      <p class="eyebrow reveal" style="color:#86EFAC;">Contexto</p>
+      <h2 class="section__title reveal" style="color:#fff;">A Área Programática 5.3</h2>
+      <p class="reveal">A <strong>CAP / AP 5.3</strong> cobre os bairros de <strong>Santa Cruz, Paciência e Sepetiba</strong>, na Zona Oeste do Rio. É composta por <strong>15 Clínicas da Família</strong> e 10 Centros Municipais de Saúde.</p>
+      <p class="reveal">A expansão da Estratégia de Saúde da Família na AP 5.3 levou a cobertura de menos de 10% em 2008 para <strong>mais de 80% da população</strong>. Os ACEs são a linha de frente da vigilância vetorial nesse território.</p>
+      <p class="reveal">O <strong>Complexo Urucânia</strong> reúne as três unidades que concentram as ações de VSA no entorno do Conjunto Habitacional Maestro Olímpio dos Santos.</p>
+    </div>
+    <div class="cap-stats reveal">
+      <div class="cap-stat"><span class="cap-stat__num">15</span><span class="cap-stat__label">Clínicas da Família na AP 5.3</span></div>
+      <div class="cap-stat"><span class="cap-stat__num">80%+</span><span class="cap-stat__label">Cobertura de saúde da família</span></div>
+      <div class="cap-stat"><span class="cap-stat__num">3</span><span class="cap-stat__label">Rodadas LIRAa em 2026</span></div>
+      <div class="cap-stat"><span class="cap-stat__num">3</span><span class="cap-stat__label">Unidades no Complexo Urucânia</span></div>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="wrap footer__inner">
+    <div>
+      <span class="footer__brand">Complexo Urucânia · Vigilância em Saúde Ambiental · CAP 5.3</span>
+      <p>Zona Oeste · Rio de Janeiro — CF Lenice Maria Monteiro Coelho · CF Lourenço de Mello · CMS Dr. Décio do Amaral Filho.</p>
+    </div>
+    <div class="footer__meta">
+      <p>Página de apoio organizada pela equipe. Sem vínculo oficial com a Prefeitura do Rio.</p>
+      <a href="#topo" class="footer__top">Voltar ao topo ↑</a>
+    </div>
+  </div>
+</footer>
+
+<button class="back-to-top" id="backToTop" aria-label="Voltar ao topo" hidden>
+  <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</button>
+
+<script src="js/script.js"></script>
+<script>
+/* Today strip */
+const SE1 = new Date(2026, 0, 4);
+const EVENTS = [
+  {se:10,name:"LIRAa 1ª Rodada"},{se:18,name:"LIRAa 2ª Rodada"},
+  {se:45,name:"LIRAa 3ª Rodada"},{se:1,name:"Instalação Ovitrampas"},
+  {se:9,name:"Coleta Ovitrampas"},{se:17,name:"Coleta Ovitrampas"},
+  {se:44,name:"Coleta Ovitrampas"},{se:52,name:"Retirada Ovitrampas"},
+];
+function getSE(d){const ms=d-SE1;if(ms<0)return null;const se=Math.floor(ms/(7*24*60*60*1000))+1;return se>=1&&se<=52?se:null;}
+function seStart(se){const d=new Date(SE1);d.setDate(SE1.getDate()+(se-1)*7);return d;}
+function fmt(d){return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});}
+
+(function(){
+  const today=new Date();
+  document.getElementById("todayStr").textContent=today.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"short",year:"numeric"});
+  const se=getSE(today);
+  if(se){
+    const s=seStart(se),e=new Date(s);e.setDate(s.getDate()+6);
+    document.getElementById("todaySE").textContent=`SE ${se} · ${fmt(s)} a ${fmt(e)}`;
+    const next=EVENTS.filter(ev=>ev.se>se).sort((a,b)=>a.se-b.se)[0];
+    if(next){const ns=seStart(next.se);document.getElementById("nextEvt").textContent=`SE ${next.se} · ${next.name} · ${fmt(ns)}`;}
+    else document.getElementById("nextEvt").textContent="Fim do calendário 2026";
+  }else{
+    document.getElementById("todaySE").textContent="Fora do calendário 2026";
+  }
+})();
+</script>
+</body>
+</html>
