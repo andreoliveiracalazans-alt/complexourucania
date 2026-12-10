@@ -430,9 +430,7 @@
     else if (status === "enviado") html += aviso("info", "Semana <b>enviada</b> ao supervisor. Você ainda pode corrigir e enviar de novo até ele conferir.");
 
     // dias
-    var opts = '<option value="">—</option>' + S.just.map(function (j) {
-      return '<option value="' + j.codigo + '">' + pad2(j.codigo) + " · " + esc(j.descricao) + "</option>";
-    }).join("");
+    var opts = opcoesCodigos();
     html += '<div class="dias" id="dias"><div class="dias__cab"><span>Dia</span><span>INFOR</span><span>VIST</span><span>Cód. 1º exp</span><span>Cód. 2º exp</span><span>Outros</span></div>';
     DIAS.forEach(function (d) {
       var reg = dias[d.n] || {};
@@ -556,7 +554,21 @@
 
   /* ================================================================
      SVS NA RUA — LANÇAMENTO (quintas-feiras)
+     Mesmos campos do FAD-07 (INFOR, VIST, códigos, Outros)
+     + campos extras configuráveis (ex.: Pessoas orientadas)
      ================================================================ */
+  function opcoesCodigos() {
+    return '<option value="">—</option>' + S.just.map(function (j) {
+      return '<option value="' + j.codigo + '">' + pad2(j.codigo) + " · " + esc(j.descricao) + "</option>";
+    }).join("");
+  }
+  function extrasSvs(lancs) {
+    // campos extras visíveis + ocultos que já tenham números lançados
+    return S.ind.filter(function (i) {
+      return i.ativo || (lancs || []).some(function (l) { return l && l.valores && l.valores[String(i.id)] != null; });
+    });
+  }
+
   async function telaSvs(p) {
     var qui = p.get("data") ? D.quintaDaSemana(D.parse(p.get("data"))) : D.ultimaQuinta(D.hoje());
     var agId = agenteInicial(p);
@@ -571,13 +583,13 @@
     var acao = await q(sb.from("svs_acoes").select("*").eq("data", D.iso(qui)).maybeSingle());
     var lanc = acao ? await q(sb.from("svs_lancamentos").select("*").eq("acao_id", acao.id).eq("agente_id", agId).maybeSingle()) : null;
     var valores = lanc ? lanc.valores || {} : {};
-    var ativos = S.ind.filter(function (i) { return i.ativo; });
+    var extras = S.ind.filter(function (i) { return i.ativo; });
     var ehProprio = S.agente && S.agente.id === agId;
     var futuro = qui > D.hoje();
 
     var html = cabecalho("SVS na Rua · quintas-feiras",
       ehProprio ? "Meu trabalho na quinta" : "Lançar SVS de " + ag.nome,
-      "Toda quinta-feira acontece o SVS na Rua. Lance o trabalho do dia — o sistema soma por agente, por clínica e a ação das três clínicas juntas.");
+      "Toda quinta-feira acontece o SVS na Rua. Lance o trabalho do dia com os mesmos campos do FAD-07 — o sistema soma por agente, por clínica e a ação das três clínicas juntas.");
     html += '<div class="filtros">' + seletorHtml("selQui", "Quinta, " + D.dma(qui), (acao && (acao.local || acao.bairro)) ? [acao.local, acao.bairro].filter(Boolean).join(" · ") : "SVS na Rua") +
       seletorAgente("selAgente", agId) + "</div>";
 
@@ -589,36 +601,52 @@
       "<div><dt>Local</dt><dd>" + esc(acao && acao.local || "—") + "</dd></div>" +
       "<div><dt>Bairro</dt><dd>" + esc(acao && acao.bairro || "—") + "</dd></div>" +
       "<div><dt>Agente</dt><dd>" + esc(ag.nome) + "</dd></div>" +
+      "<div><dt>Matrícula</dt><dd>" + esc(ag.matricula_exibicao || ag.matricula) + "</dd></div>" +
+      "<div><dt>Território</dt><dd>" + esc(ag.territorio || "—") + "</dd></div>" +
       "<div><dt>Unidade</dt><dd>" + esc(cl ? cl.nome_curto : "—") + "</dd></div>" +
       "</dl>" +
       (acao && acao.observacoes ? '<p class="small muted" style="margin-top:10px">' + esc(acao.observacoes) + "</p>" : "") +
       (isGestor() ? '<div class="acoes" style="margin-top:12px"><button class="mini-btn" type="button" id="btnAcao">Editar local e bairro da ação</button></div>' : "") +
       "</div>";
 
-    html += '<div class="card"><h2>Produção do dia</h2><div class="indicadores">' +
-      ativos.map(function (i) {
+    html += '<div class="card"><h2>Produção do dia</h2>' +
+      '<div class="dias"><div class="dias__cab"><span>Dia</span><span>INFOR</span><span>VIST</span><span>Cód. 1º exp</span><span>Cód. 2º exp</span><span>Outros</span></div>' +
+      '<div class="dia is-svs" id="svsLinha">' +
+      '<div class="dia__tit"><b>Quinta</b><span class="mono">' + D.dm(qui) + ' · <span class="badge badge--svs badge--plain">SVS na Rua</span></span></div>' +
+      '<label class="campo c-inf"><span>INFOR</span><input class="inp inp--num" id="sInf" type="number" inputmode="numeric" min="0" step="1" value="' + (lanc && lanc.infor ? esc(lanc.infor) : "") + '"></label>' +
+      '<label class="campo c-vis"><span>VIST</span><input class="inp inp--num" id="sVis" type="number" inputmode="numeric" min="0" step="1" value="' + (lanc && lanc.vist ? esc(lanc.vist) : "") + '"></label>' +
+      '<label class="campo c-c1"><span>Cód. just. 1º exp</span><select class="sel" id="sC1">' + opcoesCodigos() + "</select></label>" +
+      '<label class="campo c-c2"><span>Cód. just. 2º exp</span><select class="sel" id="sC2">' + opcoesCodigos() + "</select></label>" +
+      '<label class="campo c-out"><span>Outros</span><input class="inp" id="sOut" maxlength="200" value="' + esc(lanc && lanc.outros || "") + '"></label>' +
+      "</div></div>" +
+      (extras.length ? '<div class="indicadores" style="margin-top:14px">' + extras.map(function (i) {
         var v = valores[String(i.id)];
         return '<div class="indicador"><label for="ind' + i.id + '">' + esc(i.nome) + "</label>" +
-          (i.descricao ? "<small>" + esc(i.descricao) + "</small>" : "<small></small>") +
+          "<small>" + esc(i.descricao || "") + "</small>" +
           '<input class="inp inp--num" id="ind' + i.id + '" data-ind="' + i.id + '" type="number" inputmode="numeric" min="0" step="1" value="' + (v == null ? "" : esc(v)) + '"></div>';
-      }).join("") +
-      "</div>" +
-      '<label class="campo" style="margin-top:14px"><span>Observações</span><textarea class="txt" id="svsObs" maxlength="1000">' + esc(lanc ? lanc.observacoes || "" : "") + "</textarea></label>" +
+      }).join("") + "</div>" : "") +
       '<div class="acoes acoes--fim" style="margin-top:14px">' +
       (lanc ? '<button class="btn btn--perigo btn--sm" type="button" id="btnRemover">Remover lançamento</button>' : "") +
-      '<button class="btn btn--jade" type="button" id="btnSvs">' + (lanc ? "Salvar alterações" : "Salvar lançamento") + "</button></div></div>";
+      '<button class="btn btn--jade" type="button" id="btnSvs">' + (lanc ? "Salvar alterações" : "Salvar lançamento") + "</button></div>" +
+      '<details class="codigos"><summary>Ver tabela de códigos de justificativa</summary><ol class="codigos__lista">' +
+      S.just.map(function (j) { return "<li><b>" + pad2(j.codigo) + "</b>" + esc(j.descricao) + "</li>"; }).join("") +
+      "</ol></details></div>";
 
     $("#view").innerHTML = html;
+    $("#sC1").value = lanc && lanc.cod_1exp != null ? String(lanc.cod_1exp) : "";
+    $("#sC2").value = lanc && lanc.cod_2exp != null ? String(lanc.cod_2exp) : "";
 
     ligarSeletor("selQui", qui, 7, D.quintaDaSemana, function (nova) { ir("svs", { data: D.iso(nova), agente: agId }); });
     var sa = $("#selAgente");
     if (sa) sa.addEventListener("change", function () { ir("svs", { data: D.iso(qui), agente: sa.value }); });
 
     $("#btnSvs").addEventListener("click", async function () {
-      var btn = this, vals = {};
-      // preserva valores de indicadores desativados
-      Object.keys(valores).forEach(function (k) { if (!ativos.some(function (i) { return String(i.id) === k; })) vals[k] = valores[k]; });
-      var erro = null;
+      var btn = this, vals = {}, erro = null;
+      var inf = $("#sInf").value.trim(), vis = $("#sVis").value.trim();
+      var c1 = $("#sC1").value, c2 = $("#sC2").value, out = $("#sOut").value.trim();
+      if ((inf && !/^\d+$/.test(inf)) || (vis && !/^\d+$/.test(vis))) erro = "INFOR e VIST aceitam apenas números inteiros.";
+      // preserva números de campos extras que foram ocultados
+      Object.keys(valores).forEach(function (k) { if (!extras.some(function (i) { return String(i.id) === k; })) vals[k] = valores[k]; });
       $$("[data-ind]").forEach(function (el) {
         var v = el.value.trim();
         if (v === "") return;
@@ -626,11 +654,17 @@
         vals[el.dataset.ind] = num(v);
       });
       if (erro) { toast(erro, "erro"); return; }
-      if (!Object.keys(vals).length && !$("#svsObs").value.trim()) { toast("Preencha pelo menos um campo.", "erro"); return; }
+      if (!inf && !vis && !c1 && !c2 && !out && !$$("[data-ind]").some(function (el) { return el.value.trim() !== ""; })) {
+        toast("Preencha pelo menos um campo.", "erro"); return;
+      }
       ocupado(btn, true);
       try {
         var a = acao || await rpc("svs_acao_garantir", { p_data: D.iso(qui) });
-        await rpc("svs_salvar", { p_acao: a.id, p_agente: agId, p_valores: vals, p_observacoes: $("#svsObs").value });
+        await rpc("svs_salvar", {
+          p_acao: a.id, p_agente: agId, p_valores: vals, p_observacoes: lanc ? lanc.observacoes : null,
+          p_infor: num(inf), p_vist: num(vis),
+          p_cod_1exp: c1 ? num(c1) : null, p_cod_2exp: c2 ? num(c2) : null, p_outros: out || null
+        });
         toast("SVS na Rua salvo.", "ok");
         render();
       } catch (e) { toast(traduz(e), "erro"); ocupado(btn, false); }
@@ -891,30 +925,50 @@
   /* ================================================================
      CONSOLIDADO SVS NA RUA (supervisor / admin)
      ================================================================ */
+  function cardCodigos(cods) {
+    var ks = Object.keys(cods).sort(function (a, z) { return a - z; });
+    if (!ks.length) return "";
+    return '<div class="just-resumo">' + ks.map(function (k) {
+      var j = S.just.find(function (x) { return String(x.codigo) === k; });
+      return "<span><b>" + codTxt(k) + "</b> " + esc(j ? j.descricao : "") + ": " + cods[k] + " exp.</span>";
+    }).join("") + "</div>";
+  }
+
   async function telaSvsConsolidado(p) {
     var qui = p.get("data") ? D.quintaDaSemana(D.parse(p.get("data"))) : D.ultimaQuinta(D.hoje());
     var filtro = p.get("clinica") || "";
     carregando("Consolidando o SVS na Rua…");
     var res = await Promise.all([
       q(sb.from("svs_acoes").select("*").eq("data", D.iso(qui)).maybeSingle()),
-      q(sb.from("svs_acoes").select("id,data,local,bairro,svs_lancamentos(valores,clinica_id)").order("data", { ascending: false }).limit(12)),
+      q(sb.from("svs_acoes").select("id,data,local,bairro,svs_lancamentos(infor,vist,clinica_id)").order("data", { ascending: false }).limit(12)),
       recarregarAgentes()
     ]);
     var acao = res[0], hist = res[1];
     var lancs = acao ? await q(sb.from("svs_lancamentos").select("*").eq("acao_id", acao.id)) : [];
-    var inds = S.ind.filter(function (i) { return i.ativo || lancs.some(function (l) { return l.valores && l.valores[String(i.id)] != null; }); });
+    var inds = extrasSvs(lancs);
     var porAg = {}; lancs.forEach(function (l) { porAg[l.agente_id] = l; });
+
+    function novoTot() { var t = { infor: 0, vist: 0, cods: {}, ext: {} }; inds.forEach(function (i) { t.ext[i.id] = 0; }); return t; }
+    function somar(t, l) {
+      t.infor += l.infor || 0; t.vist += l.vist || 0;
+      [l.cod_1exp, l.cod_2exp].forEach(function (c) { if (c != null) t.cods[c] = (t.cods[c] || 0) + 1; });
+      inds.forEach(function (i) { t.ext[i.id] += num(l.valores && l.valores[String(i.id)]); });
+    }
 
     var blocos = clinicasGestao().filter(function (c) { return !filtro || c.id === filtro; }).map(function (c) {
       var ags = S.agentes.filter(function (a) { var l = porAg[a.id]; return l ? l.clinica_id === c.id : (a.ativo && a.clinica_id === c.id); });
       var linhas = ags.map(function (a) { return { ag: a, l: porAg[a.id] || null }; });
-      var tot = {}; inds.forEach(function (i) { tot[i.id] = 0; });
-      var lancaram = 0;
-      linhas.forEach(function (x) { if (x.l) { lancaram++; inds.forEach(function (i) { tot[i.id] += num(x.l.valores[String(i.id)]); }); } });
+      var tot = novoTot(), lancaram = 0;
+      linhas.forEach(function (x) { if (x.l) { lancaram++; somar(tot, x.l); } });
       return { cl: c, linhas: linhas, tot: tot, lancaram: lancaram };
     });
-    var geral = {}; inds.forEach(function (i) { geral[i.id] = 0; blocos.forEach(function (b) { geral[i.id] += b.tot[i.id]; }); });
-    var nAg = 0, nLanc = 0; blocos.forEach(function (b) { nAg += b.linhas.length; nLanc += b.lancaram; });
+    var geral = novoTot(), nAg = 0, nLanc = 0;
+    blocos.forEach(function (b) {
+      nAg += b.linhas.length; nLanc += b.lancaram;
+      geral.infor += b.tot.infor; geral.vist += b.tot.vist;
+      Object.keys(b.tot.cods).forEach(function (k) { geral.cods[k] = (geral.cods[k] || 0) + b.tot.cods[k]; });
+      inds.forEach(function (i) { geral.ext[i.id] += b.tot.ext[i.id]; });
+    });
 
     var html = cabecalho("Supervisor · SVS na Rua", "Consolidado da ação",
       "Trabalho de quinta-feira somado por agente, por clínica e da ação com as três clínicas juntas.",
@@ -925,39 +979,50 @@
       '<button class="mini-btn" type="button" id="btnAcao">Editar dados da ação</button></div></div>';
 
     html += '<div class="kpis"><div class="kpi"><small>Lançaram</small><b>' + nLanc + "/" + nAg + "</b><span>agentes</span></div>" +
-      inds.slice(0, 4).map(function (i) { return '<div class="kpi kpi--claro"><small>' + esc(i.nome) + "</small><b>" + fmtN(geral[i.id]) + "</b><span>total da ação</span></div>"; }).join("") + "</div>";
+      '<div class="kpi kpi--claro"><small>Total INFOR</small><b>' + fmtN(geral.infor) + "</b><span>total da ação</span></div>" +
+      '<div class="kpi kpi--claro"><small>Total VIST</small><b>' + fmtN(geral.vist) + "</b><span>total da ação</span></div>" +
+      inds.map(function (i) { return '<div class="kpi kpi--claro"><small>' + esc(i.nome) + "</small><b>" + fmtN(geral.ext[i.id]) + "</b><span>total da ação</span></div>"; }).join("") + "</div>";
 
     if (!acao) html += aviso("info", "Ainda não há lançamentos para esta quinta-feira. Os agentes lançam em <b>SVS na Rua</b>; você também pode lançar por eles.");
 
     blocos.forEach(function (b) {
       html += '<section class="clinica-bloco"><div class="clinica-bloco__cab"><h2><i class="' + corClinica(b.cl) + '"></i>' + esc(b.cl.nome) + '</h2><span class="small muted">' + b.lancaram + "/" + b.linhas.length + " lançaram</span></div>" +
         '<div class="tabela-wrap"><table class="tabela tabela--ind"><thead><tr><th class="col-fixa">Agente</th>' +
+        '<th class="n">INFOR</th><th class="n">VIST</th><th class="n">Cód. 1º exp</th><th class="n">Cód. 2º exp</th><th>Outros</th>' +
         inds.map(function (i) { return '<th class="n" title="' + esc(i.descricao || "") + '">' + esc(i.nome) + "</th>"; }).join("") +
         "<th>Situação</th></tr></thead><tbody>" +
         (b.linhas.length ? b.linhas.map(function (x) {
-          return '<tr class="is-link" data-ag="' + x.ag.id + '"><td class="col-fixa"><b>' + esc(x.ag.nome) + '</b><span class="sub">' + esc(x.ag.matricula_exibicao || x.ag.matricula) + (x.l && x.l.observacoes ? " · obs." : "") + "</span></td>" +
-            inds.map(function (i) { var v = x.l ? x.l.valores[String(i.id)] : null; return v == null ? '<td class="n vazio">—</td>' : '<td class="n">' + fmtN(v) + "</td>"; }).join("") +
-            "<td>" + (x.l ? '<span class="badge badge--enviado">Lançado</span>' : badge("pendente")) + "</td></tr>";
-        }).join("") : '<tr><td colspan="' + (inds.length + 2) + '" class="muted">Nenhum agente nesta unidade.</td></tr>') +
-        '</tbody><tfoot><tr><td class="col-fixa">TOTAL DA UNIDADE</td>' + inds.map(function (i) { return '<td class="n">' + fmtN(b.tot[i.id]) + "</td>"; }).join("") + "<td></td></tr></tfoot></table></div></section>";
+          var l = x.l;
+          return '<tr class="is-link" data-ag="' + x.ag.id + '"><td class="col-fixa"><b>' + esc(x.ag.nome) + '</b><span class="sub">' + esc(x.ag.matricula_exibicao || x.ag.matricula) + " · " + esc(x.ag.territorio || "—") + "</span></td>" +
+            (l ? '<td class="n">' + fmtN(l.infor) + '</td><td class="n">' + fmtN(l.vist) + '</td><td class="n">' + (codTxt(l.cod_1exp) || '<span class="vazio">—</span>') + '</td><td class="n">' + (codTxt(l.cod_2exp) || '<span class="vazio">—</span>') + "</td><td>" + (l.outros ? esc(l.outros) : '<span class="vazio">—</span>') + "</td>"
+              : '<td class="n vazio">—</td><td class="n vazio">—</td><td class="n vazio">—</td><td class="n vazio">—</td><td class="vazio">—</td>') +
+            inds.map(function (i) { var v = l ? l.valores[String(i.id)] : null; return v == null ? '<td class="n vazio">—</td>' : '<td class="n">' + fmtN(v) + "</td>"; }).join("") +
+            "<td>" + (l ? '<span class="badge badge--enviado">Lançado</span>' : badge("pendente")) + "</td></tr>";
+        }).join("") : '<tr><td colspan="' + (inds.length + 7) + '" class="muted">Nenhum agente nesta unidade.</td></tr>') +
+        '</tbody><tfoot><tr><td class="col-fixa">TOTAL DA UNIDADE</td><td class="n">' + fmtN(b.tot.infor) + '</td><td class="n">' + fmtN(b.tot.vist) + "</td><td></td><td></td><td></td>" +
+        inds.map(function (i) { return '<td class="n">' + fmtN(b.tot.ext[i.id]) + "</td>"; }).join("") + "<td></td></tr></tfoot></table></div>" +
+        cardCodigos(b.tot.cods) + "</section>";
     });
 
     if (blocos.length > 1) {
       html += '<section class="clinica-bloco"><div class="clinica-bloco__cab"><h2>Total da ação · ' + blocos.length + " clínicas juntas</h2></div>" +
-        '<div class="tabela-wrap"><table class="tabela tabela--ind"><thead><tr><th class="col-fixa">Unidade</th><th class="n">Lançaram</th>' +
+        '<div class="tabela-wrap"><table class="tabela tabela--ind"><thead><tr><th class="col-fixa">Unidade</th><th class="n">Lançaram</th><th class="n">INFOR</th><th class="n">VIST</th>' +
         inds.map(function (i) { return '<th class="n">' + esc(i.nome) + "</th>"; }).join("") + "</tr></thead><tbody>" +
-        blocos.map(function (b) { return '<tr><td class="col-fixa"><b>' + esc(b.cl.nome_curto) + '</b></td><td class="n">' + b.lancaram + "/" + b.linhas.length + "</td>" + inds.map(function (i) { return '<td class="n">' + fmtN(b.tot[i.id]) + "</td>"; }).join("") + "</tr>"; }).join("") +
-        '<tr class="total-geral"><td class="col-fixa">TOTAL DA AÇÃO</td><td class="n">' + nLanc + "/" + nAg + "</td>" + inds.map(function (i) { return '<td class="n">' + fmtN(geral[i.id]) + "</td>"; }).join("") + "</tr>" +
-        "</tbody></table></div></section>";
+        blocos.map(function (b) {
+          return '<tr><td class="col-fixa"><b>' + esc(b.cl.nome_curto) + '</b></td><td class="n">' + b.lancaram + "/" + b.linhas.length + '</td><td class="n">' + fmtN(b.tot.infor) + '</td><td class="n">' + fmtN(b.tot.vist) + "</td>" +
+            inds.map(function (i) { return '<td class="n">' + fmtN(b.tot.ext[i.id]) + "</td>"; }).join("") + "</tr>";
+        }).join("") +
+        '<tr class="total-geral"><td class="col-fixa">TOTAL DA AÇÃO</td><td class="n">' + nLanc + "/" + nAg + '</td><td class="n">' + fmtN(geral.infor) + '</td><td class="n">' + fmtN(geral.vist) + "</td>" +
+        inds.map(function (i) { return '<td class="n">' + fmtN(geral.ext[i.id]) + "</td>"; }).join("") + "</tr>" +
+        "</tbody></table></div>" + cardCodigos(geral.cods) + "</section>";
     }
 
     // histórico
-    var visVisit = S.ind.length ? S.ind[0] : null;
     html += '<section class="card"><h2>Últimas ações</h2>' + (hist.length ? '<div class="lista">' + hist.map(function (h) {
-      var n = (h.svs_lancamentos || []).length, t = 0;
-      (h.svs_lancamentos || []).forEach(function (l) { if (visVisit) t += num(l.valores[String(visVisit.id)]); });
+      var ls = h.svs_lancamentos || [], ti = 0, tv = 0;
+      ls.forEach(function (l) { ti += l.infor || 0; tv += l.vist || 0; });
       return '<a class="item" href="#/svs-consolidado?data=' + h.data + '"><div class="item__info"><b>Quinta, ' + D.dma(h.data) + "</b><span>" + esc([h.local, h.bairro].filter(Boolean).join(" · ") || "Local não informado") + "</span></div>" +
-        '<span class="small mono">' + n + " lançamento(s)" + (visVisit ? " · " + fmtN(t) + " " + esc(visVisit.nome.toLowerCase()) : "") + "</span></a>";
+        '<span class="small mono">' + ls.length + " lançamento(s) · INFOR " + fmtN(ti) + " · VIST " + fmtN(tv) + "</span></a>";
     }).join("") + "</div>" : '<p class="muted small">Nenhuma ação registrada ainda.</p>') + "</section>";
 
     $("#view").innerHTML = html;
@@ -965,28 +1030,37 @@
     $$("#filtroCl [data-cl]").forEach(function (b) { b.addEventListener("click", function () { ir("svs-consolidado", { data: D.iso(qui), clinica: b.dataset.cl }); }); });
     $$("tr[data-ag]").forEach(function (tr) { tr.addEventListener("click", function () { ir("svs", { data: D.iso(qui), agente: tr.dataset.ag }); }); });
     $("#btnAcao").addEventListener("click", function () { editarAcao(acao, qui); });
+
     $("#btnCsv").addEventListener("click", function () {
-      var L = [["Data", "Local", "Bairro", "Unidade", "Matrícula", "Agente"].concat(inds.map(function (i) { return i.nome; })).concat(["Observações"])];
+      var L = [["Data", "Local", "Bairro", "Unidade", "Matrícula", "Agente", "Território", "INFOR", "VIST", "Cód. 1º exp", "Cód. 2º exp", "Outros"].concat(inds.map(function (i) { return i.nome; }))];
       blocos.forEach(function (b) {
         b.linhas.forEach(function (x) {
           if (!x.l) return;
-          L.push([D.dma(qui), acao && acao.local || "", acao && acao.bairro || "", b.cl.nome, x.ag.matricula_exibicao || x.ag.matricula, x.ag.nome]
-            .concat(inds.map(function (i) { var v = x.l.valores[String(i.id)]; return v == null ? "" : v; })).concat([x.l.observacoes || ""]));
+          L.push([D.dma(qui), acao && acao.local || "", acao && acao.bairro || "", b.cl.nome, x.ag.matricula_exibicao || x.ag.matricula, x.ag.nome, x.ag.territorio || "",
+            x.l.infor, x.l.vist, codTxt(x.l.cod_1exp), codTxt(x.l.cod_2exp), x.l.outros || ""]
+            .concat(inds.map(function (i) { var v = x.l.valores[String(i.id)]; return v == null ? "" : v; })));
         });
-        L.push([D.dma(qui), "", "", b.cl.nome, "", "TOTAL DA UNIDADE"].concat(inds.map(function (i) { return b.tot[i.id]; })).concat([""]));
+        L.push([D.dma(qui), "", "", b.cl.nome, "", "TOTAL DA UNIDADE", "", b.tot.infor, b.tot.vist, "", "", ""].concat(inds.map(function (i) { return b.tot.ext[i.id]; })));
       });
-      L.push([D.dma(qui), "", "", "", "", "TOTAL DA AÇÃO"].concat(inds.map(function (i) { return geral[i.id]; })).concat([""]));
+      L.push([D.dma(qui), "", "", "", "", "TOTAL DA AÇÃO", "", geral.infor, geral.vist, "", "", ""].concat(inds.map(function (i) { return geral.ext[i.id]; })));
       baixarCsv("svs-na-rua-" + D.iso(qui) + ".csv", L);
     });
+
     $("#btnImp").addEventListener("click", function () {
+      var cab = "<tr><th>Mat.</th><th>Agente</th><th>Território</th><th>INFOR</th><th>VIST</th><th>Cód. 1º exp</th><th>Cód. 2º exp</th><th>Outros</th>" + inds.map(function (i) { return "<th>" + esc(i.nome) + "</th>"; }).join("") + "</tr>";
       var h = '<div class="fp-pag"><h2>SVS NA RUA · QUINTA-FEIRA ' + D.dma(qui) + " · COMPLEXO URUCÂNIA (CAP 5.3)</h2>" +
         "<p>Local: <b>" + esc(acao && acao.local || "—") + "</b> · Bairro: <b>" + esc(acao && acao.bairro || "—") + "</b></p>";
       blocos.forEach(function (b) {
-        h += '<h2 style="font-size:10pt;margin-top:4mm">' + esc(b.cl.nome.toUpperCase()) + "</h2><table><thead><tr><th>Mat.</th><th>Agente</th>" + inds.map(function (i) { return "<th>" + esc(i.nome) + "</th>"; }).join("") + "</tr></thead><tbody>" +
-          b.linhas.map(function (x) { return '<tr><td>' + esc(x.ag.matricula_exibicao || x.ag.matricula) + '</td><td class="l">' + esc(x.ag.nome) + "</td>" + inds.map(function (i) { var v = x.l ? x.l.valores[String(i.id)] : null; return "<td>" + (v == null ? "" : v) + "</td>"; }).join("") + "</tr>"; }).join("") +
-          '<tr class="fp-tot"><td colspan="2">TOTAL DA UNIDADE</td>' + inds.map(function (i) { return "<td>" + b.tot[i.id] + "</td>"; }).join("") + "</tr></tbody></table>";
+        h += '<h2 style="font-size:10pt;margin-top:4mm">' + esc(b.cl.nome.toUpperCase()) + " · CUS " + esc(b.cl.cus || "") + " · ESTRATO " + esc(b.cl.estrato || "") + "</h2><table><thead>" + cab + "</thead><tbody>" +
+          b.linhas.map(function (x) {
+            var l = x.l || {};
+            return "<tr><td>" + esc(x.ag.matricula_exibicao || x.ag.matricula) + '</td><td class="l">' + esc(x.ag.nome) + "</td><td>" + esc(x.ag.territorio || "") + "</td>" +
+              "<td>" + (x.l ? l.infor : "") + "</td><td>" + (x.l ? l.vist : "") + "</td><td>" + codTxt(l.cod_1exp) + "</td><td>" + codTxt(l.cod_2exp) + '</td><td class="l">' + esc(l.outros || "") + "</td>" +
+              inds.map(function (i) { var v = x.l ? l.valores[String(i.id)] : null; return "<td>" + (v == null ? "" : v) + "</td>"; }).join("") + "</tr>";
+          }).join("") +
+          '<tr class="fp-tot"><td colspan="3">TOTAL DA UNIDADE</td><td>' + b.tot.infor + "</td><td>" + b.tot.vist + '</td><td colspan="3"></td>' + inds.map(function (i) { return "<td>" + b.tot.ext[i.id] + "</td>"; }).join("") + "</tr></tbody></table>";
       });
-      h += '<h2 style="font-size:10pt;margin-top:5mm">TOTAL DA AÇÃO</h2><table><thead><tr>' + inds.map(function (i) { return "<th>" + esc(i.nome) + "</th>"; }).join("") + "</tr></thead><tbody><tr class=\"fp-tot\">" + inds.map(function (i) { return "<td>" + geral[i.id] + "</td>"; }).join("") + "</tr></tbody></table>" +
+      h += '<h2 style="font-size:10pt;margin-top:5mm">TOTAL DA AÇÃO (' + blocos.length + ' UNIDADE' + (blocos.length > 1 ? "S" : "") + ')</h2><table><thead><tr><th>Lançaram</th><th>INFOR</th><th>VIST</th>' + inds.map(function (i) { return "<th>" + esc(i.nome) + "</th>"; }).join("") + "</tr></thead><tbody><tr class=\"fp-tot\"><td>" + nLanc + "/" + nAg + "</td><td>" + geral.infor + "</td><td>" + geral.vist + "</td>" + inds.map(function (i) { return "<td>" + geral.ext[i.id] + "</td>"; }).join("") + "</tr></tbody></table>" +
         '<div class="fp-assin" style="margin-top:16mm;width:80mm">ASSINATURA E MATRÍCULA DO SUPERVISOR</div><p class="fp-rod">Gerado em ' + esc(new Date().toLocaleString("pt-BR")) + "</p></div>";
       imprimir(h);
     });
@@ -998,10 +1072,10 @@
   async function telaEquipe(p) {
     var aba = p.get("aba") || "agentes";
     var subs = [{ id: "agentes", txt: "Agentes" }];
-    if (isAdmin()) subs.push({ id: "usuarios", txt: "Supervisores e usuários" }, { id: "clinicas", txt: "Clínicas" }, { id: "indicadores", txt: "Indicadores do SVS" });
+    if (isAdmin()) subs.push({ id: "usuarios", txt: "Supervisores e usuários" }, { id: "clinicas", txt: "Clínicas" }, { id: "indicadores", txt: "Campos extras do SVS" });
     if (!subs.some(function (s) { return s.id === aba; })) aba = "agentes";
     var html = cabecalho(isAdmin() ? "Administração" : "Supervisor", isAdmin() ? "Menu do administrador" : "Minha equipe",
-      isAdmin() ? "Cadastre supervisores, vincule às clínicas, gerencie agentes, logins e os campos do SVS na Rua." : "Agentes das clínicas sob sua supervisão: cadastro, login e senha.");
+      isAdmin() ? "Cadastre supervisores, vincule às clínicas, gerencie agentes, logins e os campos extras do SVS na Rua." : "Agentes das clínicas sob sua supervisão: cadastro, login e senha.");
     html += '<div class="sub-tabs">' + subs.map(function (s) { return '<a class="sub-tab' + (s.id === aba ? " is-on" : "") + '" href="#/equipe?aba=' + s.id + '">' + esc(s.txt) + "</a>"; }).join("") + "</div>";
     html += '<div id="sub"><div class="carregando">Carregando…</div></div>';
     $("#view").innerHTML = html;
@@ -1216,7 +1290,7 @@
 
   /* ---- Indicadores SVS (admin) ---- */
   function subIndicadores() {
-    $("#sub").innerHTML = '<div class="card"><div class="card__head"><span class="small muted">Campos que os agentes preenchem no SVS na Rua</span><button class="btn btn--solid btn--sm" type="button" id="novoInd">+ Novo campo</button></div><div class="lista">' +
+    $("#sub").innerHTML = '<div class="card"><div class="card__head"><span class="small muted">Campos extras do SVS na Rua, além dos campos do FAD-07 (INFOR, VIST, códigos e Outros)</span><button class="btn btn--solid btn--sm" type="button" id="novoInd">+ Novo campo extra</button></div><div class="lista">' +
       S.ind.map(function (i) {
         return '<div class="item"><div class="item__info"><b>' + esc(i.ordem) + ". " + esc(i.nome) + (i.ativo ? "" : ' <span class="badge badge--rascunho">oculto</span>') + "</b><span>" + esc(i.descricao || "") + "</span></div>" +
           '<div class="item__acoes"><button class="mini-btn" type="button" data-i="' + i.id + '">Editar</button></div></div>';
@@ -1226,7 +1300,7 @@
     $$("[data-i]").forEach(function (b) { b.addEventListener("click", function () { editarIndicador(S.ind.find(function (i) { return String(i.id) === b.dataset.i; })); }); });
   }
   function editarIndicador(i) {
-    abrirModal(i ? "Editar campo" : "Novo campo do SVS",
+    abrirModal(i ? "Editar campo extra" : "Novo campo extra do SVS",
       '<label class="campo"><span>Nome</span><input class="inp" id="iNome" maxlength="60" value="' + esc(i ? i.nome : "") + '"></label>' +
       '<label class="campo"><span>Descrição (ajuda para o agente)</span><input class="inp" id="iDesc" maxlength="140" value="' + esc(i ? i.descricao || "" : "") + '"></label>' +
       '<div class="grade-2"><label class="campo"><span>Ordem</span><input class="inp" id="iOrdem" type="number" value="' + esc(i ? i.ordem : S.ind.length + 1) + '"></label>' +
