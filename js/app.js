@@ -242,12 +242,20 @@
   }
   async function recarregarAgentes() { S.agentes = await q(sb.from("agentes").select("*").order("nome")); }
 
+  // volta para outra página do site depois do login (ex.: busca de agentes)
+  function voltarSePedido() {
+    var v = new URLSearchParams(location.search).get("voltar");
+    if (v && ["agentes.html"].indexOf(v) >= 0) { location.replace(v); return true; }
+    return false;
+  }
+
   async function iniciar() {
     var sess = await sb.auth.getSession();
     if (!sess.data.session) return telaLogin();
     try {
       carregando("Carregando seus dados…");
       await carregarBase();
+      if (voltarSePedido()) return;
       render();
     } catch (e) {
       await sb.auth.signOut().catch(function () {});
@@ -307,6 +315,7 @@
         var r = await sb.auth.signInWithPassword({ email: mat + "@" + CFG.dominioLogin, password: senha });
         if (r.error) throw r.error;
         await carregarBase();
+        if (voltarSePedido()) return;
         render();
       } catch (err) {
         await sb.auth.signOut().catch(function () {});
