@@ -149,7 +149,6 @@
   <div class="nav__mobile" id="navMobile">
     <a href="app.html">Entrar no sistema</a>
     <a href="app.html#/fad1">Lançar FAD-01</a>
-    <a href="app.html#/fad7">FAD-07 da semana</a>
     <a href="app.html#/svs">SVS na Rua</a>
     <a href="#unidades">Unidades</a>
     <a href="agentes.html">Busca de agentes</a>
@@ -166,7 +165,7 @@
     <div>
       <p class="eyebrow reveal" style="color:#86EFAC;">Prefeitura do Rio · SMS · CAP 5.3 · Zona Oeste</p>
       <h1 class="portal-title reveal">Complexo<br>Urucânia</h1>
-      <p class="portal-sub reveal">Portal dos <strong>Agentes de Combate às Endemias</strong> da CF Lenice, CF Lourenço e CMS Décio. Lance o <strong>FAD-01 do dia</strong>, o <strong>FAD-07 da semana</strong> e o <strong>SVS na Rua</strong> pelo celular — o supervisor recebe tudo somado por agente e por clínica.</p>
+      <p class="portal-sub reveal">Portal dos <strong>Agentes de Combate às Endemias</strong> da CF Lenice, CF Lourenço e CMS Décio. Lance o <strong>FAD-01 do dia</strong> e o <strong>SVS na Rua</strong> pelo celular — o supervisor recebe o FAD-07 da semana já somado, por agente e por clínica.</p>
       <div class="hero-ctas reveal">
         <a class="btn btn--clara" href="app.html#/fad1">
           <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -189,7 +188,7 @@
       <div class="dias-mini" id="pDias"></div>
       <div class="prazos">
         <div class="prazo"><i class="b">QUI</i><span><strong>SVS na Rua</strong> — <span id="pSvs">quinta-feira</span>. Lance o trabalho do dia.</span></div>
-        <div class="prazo"><i class="a">SEX</i><span><strong>Envio do FAD-07</strong> — <span id="pFad">sexta-feira</span>. Segunda a sexta, enviado ao supervisor.</span></div>
+        <div class="prazo"><i class="a">SEX</i><span><strong>FAD-07 da semana</strong> — <span id="pFad">sexta-feira</span>. Sai sozinho da soma dos FAD-01.</span></div>
       </div>
     </aside>
   </div>
@@ -235,29 +234,22 @@
         <span class="sis-card__quem">Quem lança: o agente ou o supervisor</span>
         <span class="sis-card__ir">Lançar o dia →</span>
       </a>
-      <a class="sis-card reveal" href="app.html#/fad7">
-        <span class="sis-card__num">02 · SEXTA-FEIRA</span>
-        <h3>FAD-07 semanal</h3>
-        <p>INFOR e VIST de cada dia vêm sozinhos do FAD-01. O agente só completa os códigos de justificativa do 1º e 2º expediente e Outros, e envia ao supervisor.</p>
-        <span class="sis-card__quem">Quem lança: o agente ou o supervisor</span>
-        <span class="sis-card__ir">Lançar minha semana →</span>
-      </a>
       <a class="sis-card reveal" href="app.html#/svs">
-        <span class="sis-card__num">03 · TODA QUINTA-FEIRA</span>
+        <span class="sis-card__num">02 · TODA QUINTA-FEIRA</span>
         <h3>SVS na Rua</h3>
-        <p>O mesmo formulário do FAD-01, mais as pessoas orientadas. Entra no FAD-01 do dia, no FAD-07 da semana e no consolidado da ação das três clínicas.</p>
+        <p>O mesmo formulário do FAD-01, mais as pessoas orientadas. Entra no FAD-01 do dia e no consolidado da ação das três clínicas.</p>
         <span class="sis-card__quem">Quem lança: o agente ou o supervisor</span>
         <span class="sis-card__ir">Lançar a quinta →</span>
       </a>
       <a class="sis-card sis-card--escuro reveal" href="app.html#/consolidado">
-        <span class="sis-card__num">04 · SUPERVISOR</span>
+        <span class="sis-card__num">03 · SUPERVISOR</span>
         <h3>Consolidado</h3>
-        <p>Soma automática por agente, por clínica e das três unidades juntas. Mostra quem enviou e quem está pendente, permite conferir, imprimir o FAD-07 preenchido e baixar a planilha.</p>
+        <p>O FAD-07 da semana sai sozinho da soma dos FAD-01, por agente, por clínica e das três unidades juntas. Mostra quem lançou, permite conferir, imprimir o FAD-07 preenchido e baixar a planilha.</p>
         <span class="sis-card__quem">Supervisor responsável pelas clínicas</span>
         <span class="sis-card__ir">Abrir consolidado →</span>
       </a>
       <a class="sis-card reveal" href="app.html#/equipe">
-        <span class="sis-card__num">05 · ADMINISTRAÇÃO</span>
+        <span class="sis-card__num">04 · ADMINISTRAÇÃO</span>
         <h3>Menu do administrador</h3>
         <p>Cadastro de supervisores vinculados às clínicas, equipe de agentes, criação de login e senha, dados das unidades e campos do SVS na Rua.</p>
         <span class="sis-card__quem">Administrador</span>
@@ -269,7 +261,7 @@
       <li><small>PASSO 1</small><b>Entrar</b><span>Matrícula e senha (sem o “10/”).</span></li>
       <li><small>PASSO 2</small><b>FAD-01 do dia</b><span>Um lançamento por quarteirão ou atividade.</span></li>
       <li><small>PASSO 3</small><b>Quinta: SVS na Rua</b><span>Lançar o trabalho da ação.</span></li>
-      <li><small>PASSO 4</small><b>Sexta: FAD-07</b><span>Códigos de justificativa e enviar.</span></li>
+      <li><small>PASSO 4</small><b>Supervisor</b><span>Recebe o FAD-07 somado e confere.</span></li>
     </ol>
   </div>
 </section>
