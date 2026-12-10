@@ -403,6 +403,12 @@
     var travado = status === "conferido" && !gestor;
     var dias = {};
     (semana && semana.fad7_dias || []).forEach(function (d) { dias[d.dia] = d; });
+    // SVS na Rua da quinta desta semana: preenche a linha de quinta (dia 4)
+    var quiIso = D.iso(D.soma(seg, 3));
+    var acaoQui = await q(sb.from("svs_acoes").select("id").eq("data", quiIso).maybeSingle());
+    var svsQui = acaoQui ? await q(sb.from("svs_lancamentos").select("infor,vist,cod_1exp,cod_2exp,outros").eq("acao_id", acaoQui.id).eq("agente_id", agId).maybeSingle()) : null;
+    if (svsQui && !travado) dias[4] = Object.assign({}, dias[4] || {}, svsQui);
+    var linkSvs = "#/svs?" + new URLSearchParams({ data: quiIso, agente: agId }).toString();
     var tt = tituloSemana(seg);
     var se = D.se(seg);
     var ehProprio = S.agente && S.agente.id === agId;
@@ -436,9 +442,13 @@
       var reg = dias[d.n] || {};
       var data = d.n <= 5 ? D.soma(seg, d.n - 1) : null;
       var extra = d.n === 6;
-      html += '<div class="dia' + (d.n === 4 ? " is-svs" : "") + (extra ? " is-extra" : "") + '" data-dia="' + d.n + '">' +
+      var vinc = d.n === 4 && svsQui && !travado;
+      html += '<div class="dia' + (d.n === 4 ? " is-svs" : "") + (extra ? " is-extra" : "") + '" data-dia="' + d.n + '"' + (vinc ? ' data-svs="1"' : "") + ">" +
         '<div class="dia__tit"><b>' + esc(extra ? "Extra" : d.longo) + "</b>" +
         (extra ? '<span class="mono">fim de semana</span>' : '<span class="mono">' + D.dm(data) + (d.n === 4 ? ' · <span class="badge badge--svs badge--plain">SVS na Rua</span>' : "") + "</span>") +
+        (d.n === 4 && !travado ? (vinc
+          ? '<a class="vinculo" href="' + linkSvs + '">Vem do SVS na Rua · alterar lá</a>'
+          : '<a class="vinculo vinculo--vazio" href="' + linkSvs + '">Preenchida ao lançar o SVS na Rua</a>') : "") +
         "</div>" +
         '<label class="campo c-inf"><span>INFOR</span><input class="inp inp--num" data-c="infor" type="number" inputmode="numeric" min="0" step="1" value="' + esc(reg.infor || "") + '"></label>' +
         '<label class="campo c-vis"><span>VIST</span><input class="inp inp--num" data-c="vist" type="number" inputmode="numeric" min="0" step="1" value="' + esc(reg.vist || "") + '"></label>' +
@@ -452,7 +462,7 @@
     html += '<div class="barra-fixa"><div class="totais">' +
       '<div class="totais__n"><div><small>TOTAL INFOR</small><b id="totInf">0</b></div><div><small>TOTAL VIST</small><b id="totVis">0</b></div></div>' +
       (travado ? "" :
-        '<div class="acoes"><button class="btn btn--ghost btn--sm" type="button" id="btnRasc" style="border-color:#fff;color:#fff">Salvar<span class="rotulo-longo">&nbsp;rascunho</span></button>' +
+        '<div class="acoes"><button class="btn btn--ghost btn--sm" type="button" id="btnRasc" style="border-color:#fff;color:#fff">Salvar<span class="rotulo-longo">rascunho</span></button>' +
         '<button class="btn btn--jade btn--sm" type="button" id="btnEnviar">' +
         (status === "conferido" ? '<span class="rotulo-longo">Salvar correção</span><span class="rotulo-curto">Corrigir</span>'
           : status === "enviado" ? '<span class="rotulo-longo">Reenviar ao supervisor</span><span class="rotulo-curto">Reenviar</span>'
@@ -475,6 +485,7 @@
       $('[data-c="cod_2exp"]', linha).value = reg.cod_2exp == null ? "" : String(reg.cod_2exp);
     });
     if (travado) $$("#dias input, #dias select, #obs").forEach(function (el) { el.disabled = true; });
+    $$('#dias .dia[data-svs="1"] input, #dias .dia[data-svs="1"] select').forEach(function (el) { el.disabled = true; });
 
     function totais() {
       var ti = 0, tv = 0;
@@ -535,14 +546,14 @@
       $$("#dias .dia").forEach(function (l) {
         if (num(l.dataset.dia) > 5) return;
         var c1 = $('[data-c="cod_1exp"]', l), c2 = $('[data-c="cod_2exp"]', l);
-        if (!c1.value && !c2.value) { c1.value = "10"; c2.value = "10"; n++; }
+        if (!c1.disabled && !c1.value && !c2.value) { c1.value = "10"; c2.value = "10"; n++; }
       });
       toast(n ? "Código 10 marcado em " + n + " dia(s)." : "Todos os dias úteis já têm código.");
     });
     var bl = $("#btnLimpar");
     if (bl) bl.addEventListener("click", async function () {
       if (!(await confirmar("Limpar campos?", "<p>Os campos desta tela serão esvaziados. Nada é apagado do sistema até você salvar.</p>", "Limpar"))) return;
-      $$("#dias input, #dias select").forEach(function (el) { el.value = ""; });
+      $$("#dias input:not(:disabled), #dias select:not(:disabled)").forEach(function (el) { el.value = ""; });
       totais();
     });
   }
@@ -610,6 +621,7 @@
       "</div>";
 
     html += '<div class="card"><h2>Produção do dia</h2>' +
+      '<p class="small muted" style="margin:-4px 0 12px">Ao salvar, estes números preenchem sozinhos a linha de <b>quinta-feira</b> do FAD-07 ' + (ehProprio ? "da sua semana" : "deste agente") + ".</p>" +
       '<div class="dias"><div class="dias__cab"><span>Dia</span><span>INFOR</span><span>VIST</span><span>Cód. 1º exp</span><span>Cód. 2º exp</span><span>Outros</span></div>' +
       '<div class="dia is-svs" id="svsLinha">' +
       '<div class="dia__tit"><b>Quinta</b><span class="mono">' + D.dm(qui) + ' · <span class="badge badge--svs badge--plain">SVS na Rua</span></span></div>' +
@@ -660,18 +672,20 @@
       ocupado(btn, true);
       try {
         var a = acao || await rpc("svs_acao_garantir", { p_data: D.iso(qui) });
-        await rpc("svs_salvar", {
+        var rs = await rpc("svs_salvar", {
           p_acao: a.id, p_agente: agId, p_valores: vals, p_observacoes: lanc ? lanc.observacoes : null,
           p_infor: num(inf), p_vist: num(vis),
           p_cod_1exp: c1 ? num(c1) : null, p_cod_2exp: c2 ? num(c2) : null, p_outros: out || null
         });
-        toast("SVS na Rua salvo.", "ok");
+        toast(rs && rs.fad7 === "conferido"
+          ? "SVS salvo. A quinta do FAD-07 não mudou porque a semana já foi conferida pelo supervisor."
+          : "SVS na Rua salvo e quinta-feira do FAD-07 preenchida.", "ok");
         render();
       } catch (e) { toast(traduz(e), "erro"); ocupado(btn, false); }
     });
     var br = $("#btnRemover");
     if (br) br.addEventListener("click", async function () {
-      if (!(await confirmar("Remover lançamento?", "<p>O lançamento de <b>" + esc(ag.nome) + "</b> no SVS na Rua de " + D.dma(qui) + " será apagado.</p>", "Remover", "btn--perigo"))) return;
+      if (!(await confirmar("Remover lançamento?", "<p>O lançamento de <b>" + esc(ag.nome) + "</b> no SVS na Rua de " + D.dma(qui) + " será apagado. A linha de quinta do FAD-07 também é limpa, se ainda estiver igual ao SVS.</p>", "Remover", "btn--perigo"))) return;
       try { await rpc("svs_remover", { p_acao: acao.id, p_agente: agId }); toast("Lançamento removido.", "ok"); render(); }
       catch (e) { toast(traduz(e), "erro"); }
     });

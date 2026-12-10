@@ -308,3 +308,9 @@ dialog.janela::backdrop{ background:rgba(18,39,34,.55); backdrop-filter:blur(2px
   .indicadores{ grid-template-columns:1fr 1fr; gap:10px; }
   .indicador{ padding:9px 10px; }
 }
+
+/* Quinta-feira do FAD-07 vinculada ao SVS na Rua */
+.dia__tit .vinculo{ font-size:.76rem; font-weight:600; color:#9A3412; text-decoration:underline; text-underline-offset:2px; line-height:1.3; }
+.dia__tit .vinculo--vazio{ color:var(--muted); font-weight:500; }
+.dia[data-svs="1"]{ background:rgba(194,65,12,.04); }
+@media (max-width:899px){ .dia__tit{ flex-wrap:wrap; } .dia__tit .vinculo{ flex-basis:100%; } }
