@@ -45,6 +45,12 @@
     var s = (Math.round(Number(v) * 100) / 100).toFixed(2).replace(/\.?0+$/, "");
     return s.replace(".", ",");
   }
+  function um(v) { return v == null ? "" : (Math.round(Number(v) * 10) / 10).toFixed(1).replace(".", ","); }
+  function somaExp(a, b) {
+    if (!a && !b) return null;
+    a = a || { prog: 0, trab: 0, outros: 0 }; b = b || { prog: 0, trab: 0, outros: 0 };
+    return { prog: a.prog + b.prog, trab: a.trab + b.trab, outros: a.outros + b.outros };
+  }
   function pct(v) { return v == null ? "" : String(v).replace(".", ",") + "%"; }
   function ajustar(fonte, t, tam, larg, min) {
     t = txt(t);
@@ -73,6 +79,8 @@
       ["LARV", 487.3, 32], ["FOCAL", 521.7, 33], ["ALTER", 556.1, 32], ["INSP", 590.8, 33], ["FOCO", 624.3, 30], ["CAPA", 656.2, 30]
     ],
     quart: { x: 674.5, w: 109 },
+    // absenteísmo: PROG, TRAB, outros e TOTAL (= outros)
+    col3: [["prog", 108.7, 32], ["trab", 143.2, 32], ["outros", 452.0, 31], ["total", 486.5, 31]],
     col2: [
       ["iA1", 109.4, 33], ["iA2", 144.2, 33], ["iB", 178.4, 33], ["iC", 212.9, 33], ["iD1", 247.2, 33], ["iD2", 282.4, 34],
       ["iE", 317.6, 33], ["iTot", 352.1, 33], ["tA1", 386.6, 33], ["tA2", 420.2, 30], ["tB", 453.2, 32], ["tC", 487.3, 32],
@@ -138,6 +146,17 @@
     if (folha.quartConclTotal) esq(folha.quartConclTotal, PEBA.quart.x, PEBA.total1, PEBA.quart.w, 7.5, fb);
     bloco(PEBA.linhas2, PEBA.total2, PEBA.col2);
     folha.dias.forEach(function (d, i) { centro(d.rotulo, PEBA.dia.x + PEBA.dia.w / 2, PEBA.linhas3[i], PEBA.dia.w, 7, fb); });
+
+    // absenteísmo: segunda a sexta + EXTRA (sábado e domingo somados)
+    var ex = folha.expediente || { dias: [], total: null };
+    var linhasExp = [ex.dias[0], ex.dias[1], ex.dias[2], ex.dias[3], ex.dias[4], somaExp(ex.dias[5], ex.dias[6])];
+    function linhaExp(e, topo, fonte) {
+      if (!e) return;
+      var v = { prog: um(e.prog), trab: um(e.trab), outros: um(e.outros), total: um(e.outros) };
+      PEBA.col3.forEach(function (col) { centro(v[col[0]], col[1], topo, col[2], 8.5, fonte); });
+    }
+    linhasExp.forEach(function (e, i) { linhaExp(e, PEBA.linhas3[i], f); });
+    linhaExp(ex.total, PEBA.total3, fb);
   }
 
   /* ================================================================
@@ -149,12 +168,17 @@
   var RES = {"ra":[168,337,135,54],"bairro":[433,335,542,54],"subloc":[1244,334,564,53],"unidade":[2140,332,563,55],"estrato":[2851,332,166,53],"territorio":[3195,333,213,53],"ciclo":[203,396,160,57],"semana":[532,395,162,57],"LI":[1126,393,112,57],"RT":[1623,393,112,57],"PVE":[1841,393,112,57],"OVT":[2154,392,111,57],"quarteirao":[2566,391,279,57],"tpPve":[311,457,664,57],"codigo":[1361,456,418,55],"visita":[2059,454,624,57],"mes":[3065,454,343,56],"tpAcao":[311,519,664,56],"principal":[1151,517,112,56],"apoio":[1391,518,111,54],"nomeEvento":[1894,516,606,56],"qtNotif":[3099,516,309,55],"R":[190,912,225,55],"C":[419,912,225,53],"TB":[648,912,225,53],"O":[877,911,225,54],"resTotal":[1107,910,225,54],"tratL1":[1338,910,223,54],"tratL2":[1566,910,224,53],"perifocal":[1795,910,223,53],"aeroImovel":[2025,909,222,54],"aeroComodo":[2252,908,223,55],"inspecionados":[2482,908,413,54],"amostras":[2901,908,414,54],"informados":[191,1187,385,55],"recusado":[583,1186,386,55],"fechado":[974,1185,387,55],"abandonado":[1366,1185,386,54],"vazio":[1757,1185,385,54],"recuperado":[2147,1184,387,54],"pendTotal":[2538,1184,386,53],"pendPct":[2929,1183,386,54],"l1Tipo":[191,1521,256,55],"l1Qtd":[452,1521,257,54],"l1Un":[713,1520,256,54],"l1Dep":[974,1519,255,54],"l2Tipo":[1236,1519,255,54],"l2Qtd":[1496,1519,256,54],"l2Un":[1757,1519,255,53],"l2Dep":[2017,1518,255,54],"iA1":[452,1796,142,54],"iA2":[599,1795,143,55],"iB":[747,1795,142,54],"iC":[894,1795,143,54],"iD1":[1042,1794,142,55],"iD2":[1189,1794,143,55],"iE":[1337,1794,142,54],"iTot":[1484,1794,141,54],"tA1":[452,1855,142,53],"tA2":[599,1855,143,53],"tB":[747,1854,142,54],"tC":[894,1854,143,53],"tD1":[1042,1854,142,53],"tD2":[1189,1854,143,53],"tE":[1337,1854,142,53],"tTot":[1484,1853,141,54],"elim":[1632,1853,332,54],"vedados":[1969,1852,332,54],"dificil":[2306,1852,334,54],"semNec":[2644,1851,333,54],"semAcao":[2982,1851,332,54],"respNome":[666,2068,1798,56],"respMat":[2667,2068,335,53],"respData":[2667,2127,335,53]};
   // "( )" das marcações, centro em px da imagem em pé
   var MARCAS = { concSim: [3095, 421], concNao: [3259, 421], supervisor: [702, 2157], agente: [982, 2157] };
+  // página 2 · Resumo do absenteísmo: linhas Domingo…Sábado e Total (centro em px), colunas [x, largura]
+  var ABS = {
+    linhas: { 6: 1120.5, 0: 1179.5, 1: 1238, 2: 1297.5, 3: 1356.5, 4: 1416, 5: 1474.5 }, total: 1533.5,
+    cols: { prog: [335, 251], trab: [591, 250], outros: [2884, 250], total: [3139, 249] }
+  };
   var ESQUERDA = { bairro: 1, subloc: 1, unidade: 1, quarteirao: 1, tpPve: 1, codigo: 1, visita: 1, mes: 1, tpAcao: 1, nomeEvento: 1, respNome: 1 };
 
-  function desenharResumo(L, pag, f, fb, folha, tinta) {
-    var rot = L.degrees(90);
-    function escrever(t, u0, vBase, tam, fonte) {
-      pag.drawText(t, { x: vBase, y: u0, size: tam, font: fonte, color: tinta, rotate: rot });
+  function desenharResumo(L, pags, f, fb, folha, tinta) {
+    var rot = L.degrees(90), pag = pags[0];
+    function escrever(t, u0, vBase, tam, fonte, alvo) {
+      (alvo || pag).drawText(t, { x: vBase, y: u0, size: tam, font: fonte, color: tinta, rotate: rot });
     }
     function cel(nome, valor, tam, fonte) {
       var r = RES[nome];
@@ -179,7 +203,7 @@
     if (c.concluido === true) marca("concSim"); else if (c.concluido === false) marca("concNao");
     cel("tpPve", c.tpPve, 8.5); cel("codigo", c.codigo, 8.5); cel("visita", c.visita, 8.5); cel("mes", c.mes, 8.5);
     cel("tpAcao", c.tpAcao, 8.5); if (c.principal) cel("principal", "X", 10, fb); if (c.apoio) cel("apoio", "X", 10, fb);
-    cel("nomeEvento", c.nomeEvento, 8.5); cel("qtNotif", t.qt_notificacoes ? String(t.qt_notificacoes) : "");
+    cel("nomeEvento", c.nomeEvento, 8.5); cel("qtNotif", c.qtNotif || "");
 
     cel("R", n(t.res_residencia || 0)); cel("C", n(t.res_comercio || 0)); cel("TB", n(t.res_tb || 0)); cel("O", n(t.res_outros || 0));
     cel("resTotal", n(t.res_total || 0), 9.5, fb); cel("inspecionados", n(t.res_total || 0), 9.5, fb);
@@ -206,6 +230,23 @@
     var r = folha.responsavel || {};
     cel("respNome", r.nome, 9, fb); cel("respMat", r.matricula, 9, fb);
     if (r.funcao === "supervisor") marca("supervisor"); else if (r.funcao === "agente") marca("agente");
+
+    // página 2: absenteísmo (programado, trabalhado, outros e total = outros)
+    var p2 = pags[1], ex = folha.expediente;
+    if (!p2 || !ex) return;
+    function celAbs(col, yc, valor, fonte) {
+      if (valor === "") return;
+      var c2 = ABS.cols[col], tam = 9.5;
+      var w = fonte.widthOfTextAtSize(valor, tam);
+      escrever(valor, (c2[0] + c2[1] / 2) * K - w / 2, yc * K + tam * 0.36, tam, fonte, p2);
+    }
+    function linhaAbs(e, yc, fonte) {
+      if (!e) return;
+      celAbs("prog", yc, um(e.prog), fonte); celAbs("trab", yc, um(e.trab), fonte);
+      celAbs("outros", yc, um(e.outros), fonte); celAbs("total", yc, um(e.outros), fonte);
+    }
+    for (var i = 0; i < 7; i++) linhaAbs(ex.dias[i], ABS.linhas[i], f);
+    linhaAbs(ex.total, ABS.total, fb);
   }
 
   /* ================================================================ */
@@ -229,7 +270,7 @@
       var pags = await doc.copyPages(modelo, comVerso ? indices : [0]);
       pags.forEach(function (p) { doc.addPage(p); });
       if (tipo === "peba") desenharPeba(L, pags[0], f, fb, folhas[i], tinta);
-      else desenharResumo(L, pags[0], f, fb, folhas[i], tinta);
+      else desenharResumo(L, pags, f, fb, folhas[i], tinta);
     }
     return doc.save();
   }

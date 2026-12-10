@@ -411,7 +411,85 @@
       ["eliminados", "vedados", "dificil_caixa", "dificil_outros", "sem_necessidade"]);
   var CAMPOS_TXT = ["bairro", "localidade", "cus", "estrato", "territorio", "ciclo", "acao", "quarteirao",
     "tp_pve", "codigo_pe", "visita_pe", "mes_ovt", "acao_principal", "acao_apoio", "nome_evento", "trat_tipo", "trat_unidade", "observacoes"];
-  var COPIAR_ULTIMO = ["bairro", "localidade", "cus", "estrato", "territorio", "ciclo", "acao", "trat_tipo", "trat_unidade"];
+  var COPIAR_ULTIMO = ["bairro", "localidade", "cus", "estrato", "territorio", "ciclo", "trat_tipo", "trat_unidade"];
+  // preenchidos uma vez por semana (tabela semana_dados), não mais no lançamento do dia
+  var CAMPOS_SEMANA = ["tp_pve", "codigo_pe", "visita_pe", "mes_ovt", "acao_principal", "acao_apoio", "nome_evento", "qt_notificacoes"];
+  var EXP_OPCOES = [["1", "1,0"], ["0.5", "0,5"], ["0", "0,0"]];
+  function fmtExp(v) { return v == null || v === "" ? "—" : Number(v).toFixed(1).replace(".", ","); }
+
+  /* ---------- expediente do dia (programado / trabalhado / outros) ---------- */
+  function camposExpediente(e) {
+    function s(k, rot) {
+      var atual = e && e[k] != null ? String(Number(e[k])) : "";
+      return '<label class="campo"><span>' + rot + '</span><select class="sel" data-exp="' + k + '"><option value="">—</option>' +
+        EXP_OPCOES.map(function (op) { return '<option value="' + op[0] + '"' + (atual === op[0] ? " selected" : "") + ">" + op[1] + "</option>"; }).join("") + "</select></label>";
+    }
+    return '<div class="grade-campos grade-exp">' + s("programado", "Programado") + s("trabalhado", "Trabalhado") + s("outros", "Outros") +
+      '<div class="campo"><span>Total (= Outros)</span><output class="auto" data-exp-total>' + fmtExp(e && e.outros) + "</output></div></div>";
+  }
+  function lerExpediente(raiz) {
+    var o = { completo: true, vazio: true };
+    ["programado", "trabalhado", "outros"].forEach(function (k) {
+      var el = raiz.querySelector('[data-exp="' + k + '"]'), x = el ? el.value : "";
+      o[k] = x === "" ? null : Number(x);
+      if (x === "") o.completo = false; else o.vazio = false;
+    });
+    return o;
+  }
+  function ligarExpediente(raiz) {
+    raiz.addEventListener("change", function (ev) {
+      if (ev.target.dataset && ev.target.dataset.exp === "outros") {
+        var out = raiz.querySelector("[data-exp-total]");
+        if (out) out.textContent = fmtExp(ev.target.value === "" ? null : ev.target.value);
+      }
+    });
+  }
+  function textoExpediente(e) {
+    return "Programado " + fmtExp(e.programado) + " · Trabalhado " + fmtExp(e.trabalhado) + " · Outros " + fmtExp(e.outros) + " · Total " + fmtExp(e.outros);
+  }
+  async function carregarExpediente(agId, dataIso) {
+    return q(sb.from("expediente_dias").select("*").eq("agente_id", agId).eq("data", dataIso).maybeSingle());
+  }
+  async function salvarExpediente(agId, dataIso, e) {
+    return rpc("expediente_salvar", { p_agente: agId, p_data: dataIso, p_programado: e.programado, p_trabalhado: e.trabalhado, p_outros: e.outros });
+  }
+
+  /* ---------- dados da semana (preenchidos no primeiro lançamento da semana) ---------- */
+  async function carregarSemanaDados(agId, seg) {
+    return q(sb.from("semana_dados").select("*").eq("agente_id", agId).eq("semana_inicio", D.iso(seg)).maybeSingle());
+  }
+  function resumoSemanaDados(sd) {
+    var p = (sd.acoes || []).map(function (k) { return ACOES[k] || k; });
+    if (sd.tp_pve) p.push("PVE " + sd.tp_pve);
+    if (sd.mes_ovt) p.push(sd.mes_ovt);
+    if (sd.nome_evento) p.push(sd.nome_evento);
+    return p.length ? p.join(" · ") : "sem dados marcados";
+  }
+  function htmlSemanaDados(sd, seg) {
+    var v = sd || {}, acoes = v.acoes || [];
+    function t(campo, rot, extra) { return '<label class="campo"><span>' + rot + '</span><input class="inp" data-s="' + campo + '" value="' + esc(v[campo] == null ? "" : v[campo]) + '"' + (extra || "") + "></label>"; }
+    return '<details class="card semana-dados"' + (sd ? "" : " open") + ">" +
+      '<summary><span class="semana-dados__tit"><b>Dados da semana</b> · SE ' + D.se(seg).se + " (" + D.dm(seg) + " a " + D.dm(D.soma(seg, 6)) + ")</span>" +
+      (sd ? '<span class="small muted">' + esc(resumoSemanaDados(sd)) + ' · <span class="lnk">alterar</span></span>'
+          : '<span class="small muted">Preencha só no primeiro lançamento da semana. Fica gravado e vale para todos os dias.</span>') + "</summary>" +
+      '<div class="semana-dados__corpo"><div class="campo"><span>Ação</span><div class="checks">' +
+      Object.keys(ACOES).map(function (k) { return '<label class="check"><input type="checkbox" data-sa="' + k + '"' + (acoes.indexOf(k) >= 0 ? " checked" : "") + "> " + esc(ACOES[k]) + "</label>"; }).join("") +
+      '</div></div><h3 class="sub">PVE / Ovitrampa</h3><div class="grade-campos">' +
+      t("tp_pve", "TP de PVE", ' maxlength="30"') + t("codigo_pe", "Código (PE/PC/OVT)", ' maxlength="30"') +
+      t("visita_pe", "Visita (PE/PC)", ' maxlength="30"') + t("mes_ovt", "Mês (OVT, SESPAR)", ' maxlength="20"') +
+      '</div><h3 class="sub">Tipo de ação</h3><div class="grade-campos">' +
+      t("acao_principal", "Principal", ' maxlength="80"') + t("acao_apoio", "Apoio", ' maxlength="80"') +
+      '<label class="campo campo--largo"><span>Nome (evento / prédio)</span><input class="inp" data-s="nome_evento" maxlength="120" value="' + esc(v.nome_evento || "") + '"></label>' +
+      '<label class="campo"><span>Qt. notificações / atendimentos</span><input class="inp inp--num" data-s="qt_notificacoes" type="number" inputmode="numeric" min="0" step="1" value="' + (v.qt_notificacoes ? esc(v.qt_notificacoes) : "") + '"></label>' +
+      "</div></div></details>";
+  }
+  function lerSemanaDados(raiz) {
+    var o = { acoes: [] }, algo = false;
+    raiz.querySelectorAll("[data-sa]").forEach(function (el) { if (el.checked) { o.acoes.push(el.dataset.sa); algo = true; } });
+    raiz.querySelectorAll("[data-s]").forEach(function (el) { var x = el.value.trim(); o[el.dataset.s] = x === "" ? null : x; if (x !== "") algo = true; });
+    o.algo = algo;
+    return o;
+  }
 
   function calcFad1(v) {
     var r = {};
@@ -454,6 +532,7 @@
     var lista;
     if (svs) lista = acao ? await q(sb.from("fad1_lancamentos").select("*").eq("agente_id", agId).eq("svs_acao_id", acao.id).order("created_at")) : [];
     else lista = await q(sb.from("fad1_lancamentos").select("*").eq("agente_id", agId).eq("data", D.iso(dia)).order("created_at"));
+    var exped = svs ? null : await carregarExpediente(agId, D.iso(dia));
     var semanaF1 = svs ? [] : await q(sb.from("fad1_lancamentos").select("imoveis_informados,res_residencia,res_comercio,res_tb,res_outros").eq("agente_id", agId).gte("data", D.iso(seg)).lte("data", D.iso(D.soma(seg, 6))));
 
     var editar = p.get("editar");
@@ -491,13 +570,17 @@
       '<div class="kpi kpi--claro"><small>Depósitos</small><b>' + fmtN(t.insp_total) + "</b><span>inspec. · " + fmtN(t.trat_total) + " tratados</span></div>" +
       "</div>";
 
+    if (!svs) {
+      html += '<div class="card card--tight expediente-card"><div><b>Expediente do dia</b>' +
+        (exped ? '<span class="small">' + textoExpediente(exped) + "</span>" : '<span class="small"><span class="badge badge--pendente">não informado</span> Programado, trabalhado e outros (1,0 · 0,5 · 0,0).</span>') + "</div>" +
+        (travado ? "" : '<button class="mini-btn" type="button" id="btnExp">' + (exped ? "Alterar" : "Informar") + "</button>") + "</div>";
+    }
     html += '<div class="card"><div class="card__head"><h2 style="margin:0">' + (svs ? "Lançamentos da ação" : "Lançamentos do dia") + " (" + lista.length + ")</h2>" +
       (travado ? "" : '<button class="btn btn--jade btn--sm" type="button" id="btnNovo">+ Novo lançamento</button>') + "</div>";
     if (!lista.length) html += '<div class="vazio-box">Nenhum FAD-01 lançado ' + (svs ? "nesta ação" : "neste dia") + " ainda." + (travado ? "" : " Toque em <b>Novo lançamento</b>.") + "</div>";
     html += '<div class="lista">' + lista.map(function (l, idx) {
       var c = calcFad1(l);
-      return '<div class="item"><div class="item__info"><b>' + (idx + 1) + ". " + esc(ACOES[l.acao] || "Atividade") +
-        (l.quarteirao ? " · Quarteirão " + esc(l.quarteirao) : "") + (l.concluido === true ? ' <span class="badge badge--conferido">concluído</span>' : l.concluido === false ? ' <span class="badge badge--pendente">não concluído</span>' : "") +
+      return '<div class="item"><div class="item__info"><b>' + (idx + 1) + ". " + esc(l.quarteirao ? "Quarteirão " + l.quarteirao : (ACOES[l.acao] || "Lançamento")) + (l.concluido === true ? ' <span class="badge badge--conferido">concluído</span>' : l.concluido === false ? ' <span class="badge badge--pendente">não concluído</span>' : "") +
         (!svs && l.svs_acao_id ? ' <span class="badge badge--svs">SVS na Rua</span>' : "") + "</b>" +
         "<span>Inspec. " + c.res_total + " · Inform. " + num(l.imoveis_informados) + " · Pend. " + fmtPct(c.pend_pct) + " · Dep. " + c.insp_total + "/" + c.trat_total + " trat." +
         (l.eliminados ? " · Elim. " + l.eliminados : "") + (l.trat_quantidade ? " · " + esc(l.trat_tipo || "larvicida") + " " + fmtDec(l.trat_quantidade) + " " + esc(l.trat_unidade || "") : "") + "</span></div>" +
@@ -526,7 +609,7 @@
     $$("[data-del]").forEach(function (b) {
       b.addEventListener("click", async function () {
         var l = lista.find(function (x) { return x.id === b.dataset.del; });
-        if (!(await confirmar("Excluir lançamento?", "<p>O FAD-01 <b>" + esc(ACOES[l.acao] || "Atividade") + (l.quarteirao ? " · Quarteirão " + esc(l.quarteirao) : "") +
+        if (!(await confirmar("Excluir lançamento?", "<p>O FAD-01 <b>" + esc(l.quarteirao ? "Quarteirão " + l.quarteirao : (ACOES[l.acao] || "Lançamento")) +
           "</b> de " + D.dma(l.data) + " será apagado, e o FAD-07 da semana será recalculado.</p>", "Excluir", "btn--perigo"))) return;
         try { await rpc("fad1_excluir", { p_id: l.id }); toast("Lançamento excluído.", "ok"); render(); }
         catch (e) { toast(traduz(e), "erro"); }
@@ -534,13 +617,27 @@
     });
     var ba = $("#btnAcao");
     if (ba) ba.addEventListener("click", function () { editarAcao(acao, dia); });
+    var be = $("#btnExp");
+    if (be) be.addEventListener("click", function () {
+      abrirModal("Expediente · " + D.DIAS_CURTOS[dia.getDay()] + " " + D.dma(dia),
+        '<p class="small muted">Informe 1,0 (dia inteiro), 0,5 (meio expediente) ou 0,0. O total é igual a Outros. Sai no FAD-07 e no PEBA.</p><div id="mExp">' + camposExpediente(exped) + "</div>",
+        [{ txt: "Cancelar" }, {
+          txt: "Salvar", classe: "btn--solid", ocupado: "Salvando…", acao: async function () {
+            var e = lerExpediente($("#mExp"));
+            if (!e.completo) { toast("Escolha programado, trabalhado e outros.", "erro"); return false; }
+            await salvarExpediente(agId, D.iso(dia), e);
+            toast("Expediente salvo.", "ok"); render();
+          }
+        }]);
+      ligarExpediente($("#mExp"));
+    });
     $$("[data-form]").forEach(function (b) {
       b.addEventListener("click", async function () {
         try {
           ocupado(b, true, "Gerando…");
-          var regs = await regsSemana({ agente: agId }, seg);
-          if (!regs.length) { toast("Nenhum FAD-01 lançado nesta semana para imprimir.", "erro"); return; }
-          await baixarFormulario(b.dataset.form, [montarFolha(regs, seg, { ag: ag, cl: cl })], nomeArquivo(b.dataset.form, seg, ag.nome));
+          var ds = await dadosSemana({ agente: agId }, seg);
+          if (!ds.regs.length && !ds.exp.length) { toast("Nada lançado nesta semana para imprimir.", "erro"); return; }
+          await baixarFormulario(b.dataset.form, [montarFolha(ds.regs, seg, { ag: ag, cl: cl, sd: ds.sd, exp: ds.exp })], nomeArquivo(b.dataset.form, seg, ag.nome));
         } catch (e) { toast(traduz(e), "erro"); }
         finally { ocupado(b, false); }
       });
@@ -572,6 +669,11 @@
       if (svs && !v.nome_evento) v.nome_evento = "SVS na Rua";
     }
     if (!reg || reg.semana == null) v.semana = D.se(dia).se;
+    var dataIni = reg ? D.parse(reg.data) : dia;
+    var semIni = D.segunda(dataIni);
+    var semDados = await carregarSemanaDados(ag.id, semIni);
+    var expDia = await carregarExpediente(ag.id, D.iso(dataIni));
+    var semMudou = false, expMudou = false;
     var extras = S.ind.filter(function (i) { return i.ativo || (reg && reg.extras && reg.extras[String(i.id)] != null); });
 
     function sel(campo, opcoes, vazio) {
@@ -601,21 +703,13 @@
       txt("territorio", "Território", ' inputmode="numeric" maxlength="20"') +
       txt("ciclo", "Ciclo", ' maxlength="10"') +
       '<label class="campo"><span>Semana (SE)</span><input class="inp inp--num" data-t="semana" type="number" inputmode="numeric" min="1" max="53" value="' + esc(v.semana) + '"></label>' +
-      '<label class="campo campo--largo"><span>Ação</span>' + sel("acao", Object.keys(ACOES).map(function (k) { return [k, ACOES[k]]; }), "—") + "</label>" +
       txt("quarteirao", "Nº do quarteirão", ' maxlength="20"') +
       '<label class="campo"><span>Concluído</span><select class="sel" data-t="concluido"><option value="">—</option><option value="true"' + (v.concluido === true ? " selected" : "") + '>Sim</option><option value="false"' + (v.concluido === false ? " selected" : "") + ">Não</option></select></label>" +
       "</div></section>";
 
-    html += '<section class="card"><h2>PVE / Ovitrampa</h2><div class="grade-campos">' +
-      txt("tp_pve", "TP de PVE", ' maxlength="30"') + txt("codigo_pe", "Código (PE/PC/OVT)", ' maxlength="30"') +
-      txt("visita_pe", "Visita (PE/PC)", ' maxlength="30"') + txt("mes_ovt", "Mês (OVT, SESPAR)", ' maxlength="20"') +
-      "</div></section>";
-
-    html += '<section class="card"><h2>Tipo de ação</h2><div class="grade-campos">' +
-      txt("acao_principal", "Principal", ' maxlength="80"') + txt("acao_apoio", "Apoio", ' maxlength="80"') +
-      '<label class="campo campo--largo"><span>Nome (evento / prédio)</span><input class="inp" data-t="nome_evento" maxlength="120" value="' + esc(v.nome_evento || "") + '"></label>' +
-      n("qt_notificacoes", "Qt. notificações / atendimentos") +
-      "</div></section>";
+    html += '<section class="card" id="secExp"><h2>Expediente do dia</h2><p class="small muted" style="margin:-4px 0 10px">1,0 = dia inteiro · 0,5 = meio expediente · 0,0 = não. Vale para o dia todo, mesmo com vários lançamentos.</p>' +
+      '<div id="secExpCampos">' + camposExpediente(expDia) + "</div></section>";
+    html += '<div id="secSemana">' + htmlSemanaDados(semDados, semIni) + "</div>";
 
     html += '<section class="card"><h2>Resumo das atividades de campo</h2><div class="grade-campos">' +
       n("res_residencia", "Residência") + n("res_comercio", "Comércio") + n("res_tb", "TB") + n("res_outros", "Outros") +
@@ -679,11 +773,28 @@
     }
     atualizar();
     $("#fFad1").addEventListener("input", atualizar);
+    ["input", "change"].forEach(function (tipo) {
+      $("#fFad1").addEventListener(tipo, function (ev) {
+        if (ev.target.closest("#secSemana")) semMudou = true;
+        if (ev.target.closest("#secExp")) expMudou = true;
+      });
+    });
+    ligarExpediente($("#secExp"));
     var seManual = !!(reg && reg.semana != null && reg.semana !== D.se(D.parse(reg.data)).se);
     $('#fFad1 [data-t="semana"]').addEventListener("input", function () { seManual = true; });
-    $("#f1Data").addEventListener("change", function () {
+    $("#f1Data").addEventListener("change", async function () {
       if (!this.value) return;
-      var nd = D.parse(this.value);
+      var nd = D.parse(this.value), dIso = this.value;
+      // outra semana: carrega os dados daquela semana; outro dia: o expediente daquele dia
+      var ns = D.segunda(nd);
+      if (D.iso(ns) !== D.iso(semIni)) {
+        semIni = ns; semMudou = false;
+        try { semDados = await carregarSemanaDados(ag.id, ns); } catch (e2) { semDados = null; }
+        $("#secSemana").innerHTML = htmlSemanaDados(semDados, ns);
+      }
+      try { expDia = await carregarExpediente(ag.id, dIso); } catch (e3) { expDia = null; }
+      expMudou = false;
+      $("#secExpCampos").innerHTML = camposExpediente(expDia);
       if (!seManual) $('#fFad1 [data-t="semana"]').value = D.se(nd).se;
       var h1 = $(".pg-head h1");
       if (h1) h1.textContent = (reg ? "Editar lançamento" : "Novo lançamento") + " · " + D.DIAS_CURTOS[nd.getDay()] + " " + D.dma(nd);
@@ -722,13 +833,27 @@
       });
       // preserva campos extras ocultos
       if (reg && reg.extras) Object.keys(reg.extras).forEach(function (k) { if (!$('#fFad1 [data-x="' + k + '"]')) dados.extras[k] = reg.extras[k]; });
+      // campos que agora são da semana: mantém o que já estava gravado no lançamento antigo
+      if (reg) ["acao"].concat(CAMPOS_SEMANA).forEach(function (k) { if (reg[k] != null && dados[k] === undefined) dados[k] = reg[k]; });
       if (erro) { toast(erro, "erro"); return; }
+      var exp = lerExpediente($("#secExp"));
+      if (!exp.completo) {
+        toast("Informe o expediente do dia: programado, trabalhado e outros.", "erro");
+        var faltando = $$('#secExp [data-exp]').find(function (el) { return el.value === ""; });
+        if (faltando) faltando.focus();
+        return;
+      }
+      var sem = lerSemanaDados($("#secSemana"));
       var c = calcFad1(dados);
       if (c.sem_acao < 0) {
         if (!(await confirmar("Conferir os depósitos", "<p><b>Sem ação</b> ficou negativo (" + c.sem_acao + "): tratados + eliminados + vedados + sem necessidade passam do total inspecionado.</p><p class='small muted'>Volte e confira, ou salve assim mesmo.</p>", "Salvar assim"))) return;
       }
       ocupado(btn, true);
       try {
+        if (!expDia || expMudou) await salvarExpediente(ag.id, dataForm, exp);
+        if ((!semDados && sem.algo) || (semDados && semMudou)) {
+          await rpc("semana_dados_salvar", { p_agente: ag.id, p_data: dataForm, p_dados: sem });
+        }
         await rpc("fad1_salvar", { p_dados: dados });
         toast((svs ? "SVS na Rua salvo" : "FAD-01 salvo") + (dataForm !== D.iso(dia) ? " em " + D.dma(dataForm) + "." : "."), "ok");
         ir(o.cfg.rota, { data: dataForm, agente: ag.id });
@@ -1045,10 +1170,57 @@
     return q(qb);
   }
 
-  // Monta os dados de uma folha. o = { ag, cl }: com ag é a folha do agente; sem ag, a soma da clínica.
+  async function dadosSemana(filtro, seg) {
+    var ini = D.iso(seg), fim = D.iso(D.soma(seg, 6));
+    var qs = sb.from("semana_dados").select("*").eq("semana_inicio", ini);
+    var qe = sb.from("expediente_dias").select("*").gte("data", ini).lte("data", fim);
+    if (filtro.agente) { qs = qs.eq("agente_id", filtro.agente); qe = qe.eq("agente_id", filtro.agente); }
+    if (filtro.clinica) { qs = qs.eq("clinica_id", filtro.clinica); qe = qe.eq("clinica_id", filtro.clinica); }
+    var r = await Promise.all([regsSemana(filtro, seg), q(qs), q(qe)]);
+    return { regs: r[0] || [], sd: r[1] || [], exp: r[2] || [] };
+  }
+
+  // Cabeçalho da semana de um agente: vem de "Dados da semana"; semanas antigas sem esse cadastro usam o que estava no FAD-01.
+  function cabSemanaAgente(regsAg, sd) {
+    function col(k) { return unicos(regsAg.map(function (r) { return r[k]; })); }
+    if (sd) return {
+      acoes: sd.acoes || [], tp_pve: sd.tp_pve, codigo_pe: sd.codigo_pe, visita_pe: sd.visita_pe, mes_ovt: sd.mes_ovt,
+      acao_principal: sd.acao_principal, acao_apoio: sd.acao_apoio, nome_evento: sd.nome_evento, qt: num(sd.qt_notificacoes)
+    };
+    return {
+      acoes: col("acao"), tp_pve: col("tp_pve").join(", "), codigo_pe: col("codigo_pe").join(", "), visita_pe: col("visita_pe").join(", "),
+      mes_ovt: col("mes_ovt").join(", "), acao_principal: col("acao_principal").join(", "), acao_apoio: col("acao_apoio").join(", "),
+      nome_evento: col("nome_evento").join(", "), qt: regsAg.reduce(function (a, r) { return a + num(r.qt_notificacoes); }, 0)
+    };
+  }
+
+  // Expediente: índice 0 = segunda … 6 = domingo; soma quando é a folha da clínica.
+  function expedienteSemana(exp, seg) {
+    var dias = [null, null, null, null, null, null, null], tot = null;
+    (exp || []).forEach(function (e) {
+      var i = Math.round((D.parse(e.data) - seg) / 86400000);
+      if (i < 0 || i > 6) return;
+      var d = dias[i] || (dias[i] = { prog: 0, trab: 0, outros: 0 });
+      tot = tot || { prog: 0, trab: 0, outros: 0 };
+      [["prog", "programado"], ["trab", "trabalhado"], ["outros", "outros"]].forEach(function (k) {
+        var x = e[k[1]] == null ? 0 : Number(e[k[1]]);
+        d[k[0]] += x; tot[k[0]] += x;
+      });
+    });
+    return { dias: dias, total: tot };
+  }
+
+  // Monta os dados de uma folha. o = { ag, cl, sd, exp }: com ag é a folha do agente; sem ag, a soma da clínica.
   function montarFolha(regs, seg, o) {
     var se = D.se(seg), cl = o.cl || null, ag = o.ag || null;
     function col(k) { return unicos(regs.map(function (r) { return r[k]; })); }
+    var sdLista = o.sd || [];
+    var ids = unicos(regs.map(function (r) { return r.agente_id; }).concat(sdLista.map(function (x) { return x.agente_id; })));
+    if (ag && ids.indexOf(ag.id) < 0) ids.push(ag.id);
+    var cabs = ids.map(function (id) {
+      return cabSemanaAgente(regs.filter(function (r) { return r.agente_id === id; }), sdLista.find(function (x) { return x.agente_id === id; }));
+    });
+    function juntar(k) { return unicos(cabs.map(function (c) { return c[k]; })).join(", "); }
 
     // quarteirão concluído se algum FAD-01 dele marcou "Sim"
     var marcados = {}, concluidos = {};
@@ -1082,8 +1254,9 @@
     var cus = col("cus"); if (!cus.length && cl && cl.cus) cus = [cl.cus];
     var est = col("estrato"); if (!est.length && cl && cl.estrato) est = [cl.estrato];
     var quarts = col("quarteirao");
-    var princ = col("acao_principal"), apoio = col("acao_apoio");
-    var acoes = {}; regs.forEach(function (r) { if (r.acao) acoes[r.acao] = true; });
+    var princ = unicos(cabs.map(function (c) { return c.acao_principal; })), apoio = unicos(cabs.map(function (c) { return c.acao_apoio; }));
+    var acoes = {}; cabs.forEach(function (c) { (c.acoes || []).forEach(function (a) { acoes[a] = true; }); });
+    var qtNotif = cabs.reduce(function (a, c) { return a + (c.qt || 0); }, 0);
     var semanas = col("semana");
     var mat = ag ? (ag.matricula_exibicao || ag.matricula || "") : "";
 
@@ -1101,12 +1274,13 @@
         acoes: acoes,
         quarteirao: quarts.length <= 3 ? quarts.join(", ") : quarts.length + " quarteirões",
         concluido: concluido,
-        tpPve: col("tp_pve").join(", "), codigo: col("codigo_pe").join(", "), visita: col("visita_pe").join(", "), mes: col("mes_ovt").join(", "),
+        tpPve: juntar("tp_pve"), codigo: juntar("codigo_pe"), visita: juntar("visita_pe"), mes: juntar("mes_ovt"), qtNotif: qtNotif ? String(qtNotif) : "",
         tpAcao: unicos(princ.concat(apoio)).join(", "), principal: princ.length > 0, apoio: apoio.length > 0,
-        nomeEvento: col("nome_evento").join(", "),
+        nomeEvento: juntar("nome_evento"),
         nomePeba: ag ? ag.nome + (mat ? " · Mat. " + mat : "") : (cl ? cl.nome_curto + " · todos os agentes" : "")
       },
       tot: somaForm(regs),
+      expediente: expedienteSemana(o.exp, seg),
       larvicidas: larvicidas,
       dias: dias,
       quartConclTotal: nConc ? (nConc === 1 ? "1 quarteirão" : nConc + " quarteirões") : "",
@@ -1132,7 +1306,7 @@
     abrirModal("PDF pronto",
       "<p><b>" + esc(NOMES_FORM[tipo]) + "</b> · " + nf + (nf > 1 ? " folhas" : " folha") + "</p>" +
       '<p class="small muted" style="margin-top:6px">Abra o PDF e mande imprimir em A4, tamanho real (100%).' +
-      (tipo === "resumo" ? " A página 2 (laboratório, absenteísmo e larvicida) sai em branco para preencher à mão." : " O quadro de absenteísmo sai em branco para preencher à mão.") + "</p>" +
+      (tipo === "resumo" ? " Na página 2 sai o absenteísmo (programado, trabalhado, outros e total); laboratório e larvicida ficam para preencher à mão." : " No absenteísmo saem programado, trabalhado, outros e total; as outras colunas ficam para preencher à mão.") + "</p>" +
       '<div class="pdf-pronto"><a class="btn btn--solid" href="' + urlPdf + '" target="_blank" rel="noopener">Abrir PDF</a>' +
       '<a class="btn btn--ghost" href="' + urlPdf + '" download="' + esc(nome) + '.pdf">Baixar</a></div>',
       [{ txt: "Fechar" }]);
@@ -1150,17 +1324,19 @@
       [{ txt: "Cancelar" }, {
         txt: "Gerar PDF", classe: "btn--solid", ocupado: "Gerando…", acao: async function () {
           var tipo = $("#fmTipo").value, c = clinica($("#fmCl").value), modo = $("#fmEsc").value;
-          var regs = await regsSemana({ clinica: c.id }, seg);
-          if (!regs.length) { toast("Nenhum FAD-01 da " + c.nome_curto + " nesta semana.", "erro"); return false; }
+          var ds = await dadosSemana({ clinica: c.id }, seg);
+          if (!ds.regs.length && !ds.exp.length) { toast("Nada lançado da " + c.nome_curto + " nesta semana.", "erro"); return false; }
           var folhas;
           if (modo === "cada") {
-            var porAg = {};
-            regs.forEach(function (r) { (porAg[r.agente_id] = porAg[r.agente_id] || []).push(r); });
-            folhas = Object.keys(porAg).map(function (id) {
-              return { ag: agente(id) || { nome: "Agente sem cadastro", matricula: "" }, regs: porAg[id] };
+            var ids = unicos(ds.regs.map(function (r) { return r.agente_id; }).concat(ds.exp.map(function (e) { return e.agente_id; })));
+            folhas = ids.map(function (id) {
+              return { ag: agente(id) || { id: id, nome: "Agente sem cadastro", matricula: "" }, id: id };
             }).sort(function (a, b) { return a.ag.nome.localeCompare(b.ag.nome, "pt-BR"); })
-              .map(function (x) { return montarFolha(x.regs, seg, { ag: x.ag, cl: c }); });
-          } else folhas = [montarFolha(regs, seg, { cl: c })];
+              .map(function (x) {
+                function deste(r) { return r.agente_id === x.id; }
+                return montarFolha(ds.regs.filter(deste), seg, { ag: x.ag, cl: c, sd: ds.sd.filter(deste), exp: ds.exp.filter(deste) });
+              });
+          } else folhas = [montarFolha(ds.regs, seg, { cl: c, sd: ds.sd, exp: ds.exp })];
           await baixarFormulario(tipo, folhas, nomeArquivo(tipo, seg, c.nome_curto + (modo === "cada" ? " por agente" : "")));
           return false;
         }
@@ -1186,7 +1362,7 @@
       { k: "eliminados", t: "Eliminados", b: 1 }, { k: "vedados", t: "Vedados", b: 1 },
       { k: "dificil_caixa", t: "Difícil: caixa" }, { k: "dificil_outros", t: "Difícil: outros" },
       { k: "sem_necessidade", t: "Sem necessidade" }, { k: "sem_acao", t: "Sem ação", b: 1 },
-      { k: "qt_notificacoes", t: "Notif./atend.", b: 1 }, { k: "concl", t: "Quart. concluídos" }
+      { k: "concl", t: "Quart. concluídos" }
     ]);
 
   function colunasFad1(todas, inds) {
