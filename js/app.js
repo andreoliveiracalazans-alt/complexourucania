@@ -570,6 +570,7 @@
     html += '<form id="fFad1" class="fad1" novalidate>';
 
     html += '<section class="card"><h2>Identificação</h2><div class="grade-campos">' +
+      '<label class="campo campo--data"><span>Data da ação' + (svs ? " (quinta-feira)" : "") + '</span><input class="inp" id="f1Data" type="date" required max="' + D.iso(D.soma(D.hoje(), 7)) + '" value="' + D.iso(reg ? D.parse(reg.data) : dia) + '"></label>' +
       '<label class="campo"><span>RA</span><input class="inp" value="19" readonly></label>' +
       '<label class="campo"><span>Bairro</span>' + sel("bairro", [["148", "148 · Paciência"], ["149", "149 · Santa Cruz"]], "—") + "</label>" +
       '<label class="campo"><span>Localidade</span>' + sel("localidade", [["0000", "0000"], ["0984", "0984"]], "—") + "</label>" +
@@ -656,13 +657,26 @@
     }
     atualizar();
     $("#fFad1").addEventListener("input", atualizar);
+    var seManual = !!(reg && reg.semana != null && reg.semana !== D.se(D.parse(reg.data)).se);
+    $('#fFad1 [data-t="semana"]').addEventListener("input", function () { seManual = true; });
+    $("#f1Data").addEventListener("change", function () {
+      if (!this.value) return;
+      var nd = D.parse(this.value);
+      if (!seManual) $('#fFad1 [data-t="semana"]').value = D.se(nd).se;
+      var h1 = $(".pg-head h1");
+      if (h1) h1.textContent = (reg ? "Editar lançamento" : "Novo lançamento") + " · " + D.DIAS_CURTOS[nd.getDay()] + " " + D.dma(nd);
+      this.classList.toggle("inp--erro", svs && nd.getDay() !== 4);
+    });
     var voltar = function () { ir(o.cfg.rota, { data: D.iso(dia), agente: ag.id }); };
     $("#btnVoltar").addEventListener("click", voltar);
 
     $("#fFad1").addEventListener("submit", async function (e) {
       e.preventDefault();
       var btn = $("#btnSalvarF1");
-      var dados = { agente_id: ag.id, data: D.iso(dia), svs: svs, extras: {} };
+      var dataForm = $("#f1Data").value;
+      if (!dataForm) { toast("Informe a data da ação.", "erro"); $("#f1Data").focus(); return; }
+      if (svs && D.parse(dataForm).getDay() !== 4) { toast("O SVS na Rua acontece às quintas-feiras. Escolha uma quinta-feira.", "erro"); $("#f1Data").focus(); return; }
+      var dados = { agente_id: ag.id, data: dataForm, svs: svs, extras: {} };
       if (reg) dados.id = reg.id;
       var erro = null;
       $$("#fFad1 [data-f]").forEach(function (el) {
@@ -694,8 +708,8 @@
       ocupado(btn, true);
       try {
         await rpc("fad1_salvar", { p_dados: dados });
-        toast(svs ? "SVS na Rua salvo." : "FAD-01 salvo.", "ok");
-        voltar();
+        toast((svs ? "SVS na Rua salvo" : "FAD-01 salvo") + (dataForm !== D.iso(dia) ? " em " + D.dma(dataForm) + "." : "."), "ok");
+        ir(o.cfg.rota, { data: dataForm, agente: ag.id });
       } catch (err) { toast(traduz(err), "erro"); ocupado(btn, false); }
     });
   }

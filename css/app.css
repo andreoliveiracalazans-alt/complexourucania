@@ -330,3 +330,5 @@ output.auto.auto--neg{ background:#B42318; }
   .grade-campos{ grid-template-columns:1fr 1fr; gap:10px; }
   .campo--largo{ grid-column:1 / -1; }
 }
+.campo--data .inp{ font-weight:600; }
+.inp.inp--erro{ border-color:#B42318; box-shadow:0 0 0 3px rgba(180,35,24,.12); }
