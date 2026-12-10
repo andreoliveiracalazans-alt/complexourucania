@@ -314,3 +314,19 @@ dialog.janela::backdrop{ background:rgba(18,39,34,.55); backdrop-filter:blur(2px
 .dia__tit .vinculo--vazio{ color:var(--muted); font-weight:500; }
 .dia[data-svs="1"]{ background:rgba(194,65,12,.04); }
 @media (max-width:899px){ .dia__tit{ flex-wrap:wrap; } .dia__tit .vinculo{ flex-basis:100%; } }
+
+/* ---------- FAD-01 ---------- */
+.fad1 .card h2{ font-size:1rem; margin-bottom:12px; padding-bottom:8px; border-bottom:1px dashed var(--line); }
+.grade-campos{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; }
+.campo--largo{ grid-column:span 2; }
+output.auto{ display:block; font-family:var(--font-mono); font-weight:600; font-size:1.05rem; text-align:center; padding:10px 12px; border-radius:10px; background:var(--ink); color:#fff; }
+output.auto.auto--neg{ background:#B42318; }
+.inp--auto, .inp--auto[readonly]{ background:var(--paper); color:var(--ink); border-style:dashed; }
+.tabela-dep td{ padding:6px 8px; }
+.tabela-dep .inp{ padding:8px 6px; }
+.tabela-dep tfoot td{ font-family:var(--font-mono); }
+.tabela td.neg{ color:#B42318; font-weight:700; }
+@media (max-width:600px){
+  .grade-campos{ grid-template-columns:1fr 1fr; gap:10px; }
+  .campo--largo{ grid-column:1 / -1; }
+}
