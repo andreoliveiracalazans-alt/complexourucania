@@ -38,3 +38,12 @@ git push -u origin main
 ---
 
 > Página de uso interno. Não tem vínculo oficial com a Prefeitura do Rio.
+
+---
+
+### Sistema FAD-07 e SVS na Rua (Supabase)
+
+- `app.html` — sistema com login por matrícula: FAD-07 semanal (segunda a sexta + EXTRA), SVS na Rua (quintas-feiras), consolidado do supervisor (por agente, por clínica e total) e menu do administrador.
+- `js/app.js`, `js/datas.js`, `css/app.css` — código do sistema. `js/config.js` — endereço e chave pública do Supabase.
+- `js/vendor/supabase.js` — biblioteca supabase-js v2.120.0 (licença MIT, `js/vendor/supabase-LICENSE.txt`).
+- Banco: projeto Supabase `complexo-urucania` (tabelas `clinicas`, `agentes`, `perfis`, `supervisor_clinicas`, `justificativas`, `fad7_semanas`, `fad7_dias`, `svs_acoes`, `svs_lancamentos`, `svs_indicadores`), com regras de acesso por papel (admin, supervisor, agente). Logins são criados pela função `admin-usuarios`.
