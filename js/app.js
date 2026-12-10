@@ -509,6 +509,8 @@
       var ts = somaFad1(semanaF1);
       html += '<div class="card card--tight"><b>Semana ' + D.dm(seg) + " a " + D.dm(D.soma(seg, 6)) + " (SE " + D.se(seg).se + "):</b> " + ts.n + " FAD-01 · INFOR " + fmtN(ts.imoveis_informados) + " · VIST " + fmtN(ts.res_total) +
         '<p class="small muted" style="margin-top:4px">O supervisor recebe a soma da semana no consolidado (INFOR = imóveis informados, VIST = imóveis inspecionados).</p></div>';
+      html += '<div class="card card--tight imprimir-semana"><div><b>Imprimir a semana</b><span class="small muted">Formulário oficial já preenchido com a soma dos FAD-01 ' + (ehProprio ? "seus" : "de " + esc(ag.nome)) + " desta semana.</span></div>" +
+        '<div class="acoes"><button class="btn btn--solid btn--sm" type="button" data-form="resumo">FAD-07 · Resumo semanal</button><button class="btn btn--ghost btn--sm" type="button" data-form="peba">PEBA · Controle semanal</button></div></div>';
     } else {
       html += '<p class="small muted">Estes lançamentos também entram no FAD-01 do dia e no consolidado da semana.</p>';
     }
@@ -532,6 +534,17 @@
     });
     var ba = $("#btnAcao");
     if (ba) ba.addEventListener("click", function () { editarAcao(acao, dia); });
+    $$("[data-form]").forEach(function (b) {
+      b.addEventListener("click", async function () {
+        try {
+          ocupado(b, true, "Gerando…");
+          var regs = await regsSemana({ agente: agId }, seg);
+          if (!regs.length) { toast("Nenhum FAD-01 lançado nesta semana para imprimir.", "erro"); return; }
+          await baixarFormulario(b.dataset.form, [montarFolha(regs, seg, { ag: ag, cl: cl })], nomeArquivo(b.dataset.form, seg, ag.nome));
+        } catch (e) { toast(traduz(e), "erro"); }
+        finally { ocupado(b, false); }
+      });
+    });
   }
 
   function verFad1(l) {
@@ -837,7 +850,7 @@
 
     var html = cabecalho("Supervisor · FAD-07", "Consolidado da semana",
       "FAD-07 montado com a soma dos FAD-01 de cada agente: INFOR = imóveis informados, VIST = imóveis inspecionados.",
-      '<div class="acoes"><button class="btn btn--ghost btn--sm" type="button" id="btnCsv">Baixar planilha (CSV)</button><button class="btn btn--solid btn--sm" type="button" id="btnImp">Imprimir FAD-07</button></div>');
+      '<div class="acoes"><button class="btn btn--ghost btn--sm" type="button" id="btnCsv">Baixar planilha (CSV)</button><button class="btn btn--ghost btn--sm" type="button" id="btnImp">Imprimir folha da unidade</button><button class="btn btn--solid btn--sm" type="button" id="btnForm">PEBA / Resumo FAD-07</button></div>');
     html += subAbasConsolidado("fad7", seg);
     html += '<div class="filtros">' + seletorHtml("selSemana", tt.t, tt.s) + filtroClinicasHtml(filtro) + "</div>";
 
@@ -923,6 +936,7 @@
     });
     $("#btnCsv").addEventListener("click", function () { csvFad7(seg, blocos); });
     $("#btnImp").addEventListener("click", function () { imprimirFad7(seg, blocos); });
+    $("#btnForm").addEventListener("click", function () { abrirFormularios(seg, filtro); });
   }
 
   function baixarCsv(nome, linhas) {
@@ -1000,6 +1014,157 @@
       });
     });
     imprimir(html);
+  }
+
+  /* ================================================================
+     FORMULÁRIOS OFICIAIS PREENCHIDOS (PEBA e FAD-07 resumo semanal)
+     O PDF em branco de assets/docs recebe os totais da semana.
+     ================================================================ */
+  var NOMES_FORM = { resumo: "FAD-07 · Resumo semanal", peba: "PEBA · Controle semanal" };
+  var BAIRROS = { "148": "148 Paciência", "149": "149 Santa Cruz" };
+
+  function unicos(lista) {
+    var v = [];
+    lista.forEach(function (x) { x = x == null ? "" : String(x).trim(); if (x && v.indexOf(x) < 0) v.push(x); });
+    return v;
+  }
+  function diaDaSemana(dataIso, seg) {
+    var dif = Math.round((D.parse(dataIso) - seg) / 86400000);
+    return dif >= 0 && dif < 5 ? dif + 1 : 6; // sábado e domingo = EXTRA
+  }
+  function somaForm(lista) {
+    var s = somaFad1(lista);
+    s.larv_qtd = 0;
+    lista.forEach(function (l) { if (l.trat_quantidade) s.larv_qtd += Number(l.trat_quantidade); });
+    return s;
+  }
+  async function regsSemana(filtro, seg) {
+    var qb = sb.from("fad1_lancamentos").select("*").gte("data", D.iso(seg)).lte("data", D.iso(D.soma(seg, 6))).order("data").order("created_at");
+    if (filtro.agente) qb = qb.eq("agente_id", filtro.agente);
+    if (filtro.clinica) qb = qb.eq("clinica_id", filtro.clinica);
+    return q(qb);
+  }
+
+  // Monta os dados de uma folha. o = { ag, cl }: com ag é a folha do agente; sem ag, a soma da clínica.
+  function montarFolha(regs, seg, o) {
+    var se = D.se(seg), cl = o.cl || null, ag = o.ag || null;
+    function col(k) { return unicos(regs.map(function (r) { return r[k]; })); }
+
+    // quarteirão concluído se algum FAD-01 dele marcou "Sim"
+    var marcados = {}, concluidos = {};
+    regs.forEach(function (r) {
+      if (!r.quarteirao || r.concluido == null) return;
+      marcados[r.quarteirao] = true;
+      if (r.concluido === true) concluidos[r.quarteirao] = true;
+    });
+    var nMarc = Object.keys(marcados).length, nConc = Object.keys(concluidos).length;
+    var concluido = !nMarc ? null : nConc === nMarc ? true : nConc === 0 ? false : null;
+
+    var lv = {}, ordem = [];
+    regs.forEach(function (r) {
+      if (!r.trat_quantidade && !r.trat_qtd_deposito) return;
+      var tipo = (r.trat_tipo || "Larvicida").trim(), un = (r.trat_unidade || "").trim(), k = tipo + "|" + un;
+      if (!lv[k]) { lv[k] = { tipo: tipo, unidade: un, qtd: 0, dep: 0 }; ordem.push(k); }
+      lv[k].qtd += Number(r.trat_quantidade || 0);
+      lv[k].dep += num(r.trat_qtd_deposito);
+    });
+    var larvicidas = ordem.map(function (k) { return lv[k]; }).sort(function (a, b) { return b.qtd - a.qtd; });
+
+    var dias = DIAS.map(function (d) {
+      var lista = regs.filter(function (r) { return diaDaSemana(r.data, seg) === d.n; });
+      return {
+        rotulo: d.n <= 5 ? d.form + " " + D.dm(D.soma(seg, d.n - 1)) : "EXTRA",
+        s: lista.length ? somaForm(lista) : null,
+        quartConcl: unicos(lista.filter(function (r) { return r.concluido === true; }).map(function (r) { return r.quarteirao; })).join("; ")
+      };
+    });
+
+    var cus = col("cus"); if (!cus.length && cl && cl.cus) cus = [cl.cus];
+    var est = col("estrato"); if (!est.length && cl && cl.estrato) est = [cl.estrato];
+    var quarts = col("quarteirao");
+    var princ = col("acao_principal"), apoio = col("acao_apoio");
+    var acoes = {}; regs.forEach(function (r) { if (r.acao) acoes[r.acao] = true; });
+    var semanas = col("semana");
+    var mat = ag ? (ag.matricula_exibicao || ag.matricula || "") : "";
+
+    return {
+      cab: {
+        ra: "19",
+        bairro: col("bairro").map(function (b) { return BAIRROS[b] || b; }).join(" / "),
+        subloc: col("localidade").join(" / "),
+        unidade: cl ? (cus[0] ? cus[0] + " – " : "") + cl.nome : "",
+        cus: cus.join("/"), estrato: est.join("/"),
+        territorio: ag ? (ag.territorio || col("territorio").join("/")) : "",
+        ciclo: col("ciclo").join("/"),
+        semana: semanas.length ? semanas.join("/") : String(se.se),
+        semanaTxt: "SE " + se.se + " · " + D.dm(seg) + " a " + D.dm(D.soma(seg, 6)),
+        acoes: acoes,
+        quarteirao: quarts.length <= 3 ? quarts.join(", ") : quarts.length + " quarteirões",
+        concluido: concluido,
+        tpPve: col("tp_pve").join(", "), codigo: col("codigo_pe").join(", "), visita: col("visita_pe").join(", "), mes: col("mes_ovt").join(", "),
+        tpAcao: unicos(princ.concat(apoio)).join(", "), principal: princ.length > 0, apoio: apoio.length > 0,
+        nomeEvento: col("nome_evento").join(", "),
+        nomePeba: ag ? ag.nome + (mat ? " · Mat. " + mat : "") : (cl ? cl.nome_curto + " · todos os agentes" : "")
+      },
+      tot: somaForm(regs),
+      larvicidas: larvicidas,
+      dias: dias,
+      quartConclTotal: nConc ? (nConc === 1 ? "1 quarteirão" : nConc + " quarteirões") : "",
+      responsavel: ag
+        ? { nome: String(ag.nome || "").toUpperCase(), matricula: mat, funcao: "agente" }
+        : { nome: String(S.perfil.nome || "").toUpperCase(), matricula: S.perfil.matricula_exibicao || S.perfil.matricula || "", funcao: isGestor() ? "supervisor" : "agente" }
+    };
+  }
+
+  function nomeArquivo(tipo, seg, quem) {
+    var se = D.se(seg);
+    var base = (tipo === "peba" ? "PEBA controle semanal" : "FAD-07 resumo semanal") + " SE" + pad2(se.se) + "-" + se.ano + " " + (quem || "");
+    return base.replace(/[^\p{L}\p{N} ._-]/gu, "").replace(/\s+/g, " ").trim();
+  }
+
+  var urlPdf = null;
+  async function baixarFormulario(tipo, folhas, nome) {
+    if (!window.Formularios) throw new Error("O gerador de formulários não carregou. Recarregue a página.");
+    var bytes = await window.Formularios.gerar(tipo, folhas, { titulo: nome });
+    if (urlPdf) URL.revokeObjectURL(urlPdf);
+    urlPdf = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    var nf = folhas.length;
+    abrirModal("PDF pronto",
+      "<p><b>" + esc(NOMES_FORM[tipo]) + "</b> · " + nf + (nf > 1 ? " folhas" : " folha") + "</p>" +
+      '<p class="small muted" style="margin-top:6px">Abra o PDF e mande imprimir em A4, tamanho real (100%).' +
+      (tipo === "resumo" ? " A página 2 (laboratório, absenteísmo e larvicida) sai em branco para preencher à mão." : " O quadro de absenteísmo sai em branco para preencher à mão.") + "</p>" +
+      '<div class="pdf-pronto"><a class="btn btn--solid" href="' + urlPdf + '" target="_blank" rel="noopener">Abrir PDF</a>' +
+      '<a class="btn btn--ghost" href="' + urlPdf + '" download="' + esc(nome) + '.pdf">Baixar</a></div>',
+      [{ txt: "Fechar" }]);
+  }
+
+  function abrirFormularios(seg, clAtual) {
+    var cls = clinicasGestao();
+    if (!cls.length) { toast("Nenhuma clínica vinculada ao seu usuário.", "erro"); return; }
+    var cid = clAtual && cls.some(function (c) { return c.id === clAtual; }) ? clAtual : cls[0].id;
+    abrirModal("Formulários para imprimir",
+      '<p class="small muted">SE ' + D.se(seg).se + " · " + D.dm(seg) + " a " + D.dm(D.soma(seg, 6)) + ". O sistema soma os FAD-01 da semana e escreve os totais no formulário oficial.</p>" +
+      '<label class="campo"><span>Formulário</span><select class="sel" id="fmTipo"><option value="resumo">FAD-07 · Resumo semanal</option><option value="peba">PEBA · Controle semanal</option></select></label>' +
+      '<label class="campo"><span>Clínica</span><select class="sel" id="fmCl">' + cls.map(function (c) { return '<option value="' + c.id + '"' + (c.id === cid ? " selected" : "") + ">" + esc(c.nome) + "</option>"; }).join("") + "</select></label>" +
+      '<label class="campo"><span>Folhas</span><select class="sel" id="fmEsc"><option value="clinica">Uma folha com a soma da clínica</option><option value="cada">Uma folha para cada agente</option></select></label>',
+      [{ txt: "Cancelar" }, {
+        txt: "Gerar PDF", classe: "btn--solid", ocupado: "Gerando…", acao: async function () {
+          var tipo = $("#fmTipo").value, c = clinica($("#fmCl").value), modo = $("#fmEsc").value;
+          var regs = await regsSemana({ clinica: c.id }, seg);
+          if (!regs.length) { toast("Nenhum FAD-01 da " + c.nome_curto + " nesta semana.", "erro"); return false; }
+          var folhas;
+          if (modo === "cada") {
+            var porAg = {};
+            regs.forEach(function (r) { (porAg[r.agente_id] = porAg[r.agente_id] || []).push(r); });
+            folhas = Object.keys(porAg).map(function (id) {
+              return { ag: agente(id) || { nome: "Agente sem cadastro", matricula: "" }, regs: porAg[id] };
+            }).sort(function (a, b) { return a.ag.nome.localeCompare(b.ag.nome, "pt-BR"); })
+              .map(function (x) { return montarFolha(x.regs, seg, { ag: x.ag, cl: c }); });
+          } else folhas = [montarFolha(regs, seg, { cl: c })];
+          await baixarFormulario(tipo, folhas, nomeArquivo(tipo, seg, c.nome_curto + (modo === "cada" ? " por agente" : "")));
+          return false;
+        }
+      }]);
   }
 
   /* ================================================================

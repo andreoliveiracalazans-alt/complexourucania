@@ -332,3 +332,14 @@ output.auto.auto--neg{ background:#B42318; }
 }
 .campo--data .inp{ font-weight:600; }
 .inp.inp--erro{ border-color:#B42318; box-shadow:0 0 0 3px rgba(180,35,24,.12); }
+
+/* ---------- imprimir formulários oficiais (PEBA / FAD-07 resumo) ---------- */
+.imprimir-semana { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.imprimir-semana .small { display: block; margin-top: 2px; }
+.imprimir-semana .acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.pdf-pronto { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.pdf-pronto .btn { flex: 1 1 140px; justify-content: center; text-align: center; text-decoration: none; }
+@media (max-width: 560px) {
+  .imprimir-semana .acoes { width: 100%; }
+  .imprimir-semana .acoes .btn { flex: 1 1 100%; justify-content: center; }
+}
