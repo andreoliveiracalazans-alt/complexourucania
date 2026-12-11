@@ -109,6 +109,8 @@
     dia: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 2v4M16 2v4M3 10h18M8 14h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     fad: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     rua: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="9.5" r="2.5" stroke="currentColor" stroke-width="2" fill="none"/></svg>',
+    edl: '<svg viewBox="0 0 24 24"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z" stroke="currentColor" stroke-width="2" fill="none"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+    pve: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>',
     soma: '<svg viewBox="0 0 24 24"><path d="M18 5H7l6 7-6 7h11" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     grafico: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
     equipe: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.2.6 3.5 2.8 3.5 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
@@ -180,9 +182,13 @@
   function abas() {
     var lista = [];
     if (S.agente || isGestor()) lista.push({ id: "fad1", txt: "FAD-01 diário", ico: ICO.dia });
-    if (S.agente || isGestor()) lista.push({ id: "svs", txt: "SVS na Rua", ico: ICO.rua });
+    if (S.agente || isGestor()) {
+      lista.push({ id: "svs", txt: "SVS na Rua", ico: ICO.rua });
+      lista.push({ id: "edl", txt: "EDL", ico: ICO.edl });
+      lista.push({ id: "pve", txt: "PVE (armadilha)", ico: ICO.pve });
+    }
     if (isGestor()) lista.push({ id: "consolidado", txt: "Consolidado", ico: ICO.soma });
-    if (isGestor()) lista.push({ id: "svs-consolidado", txt: "Consolidado SVS", ico: ICO.grafico });
+    if (isGestor()) lista.push({ id: "svs-consolidado", txt: "Consolidado das ações", ico: ICO.grafico, outras: ["edl-consolidado", "pve-consolidado"] });
     if (isGestor()) lista.push({ id: "equipe", txt: isAdmin() ? "Admin" : "Equipe", ico: ICO.equipe });
     return lista;
   }
@@ -192,22 +198,27 @@
     var lista = abas();
     $("#appTabs").hidden = !lista.length;
     $("#appTabsIn").innerHTML = lista.map(function (a) {
-      return '<a class="app-tab' + (a.id === atual ? " is-on" : "") + '" href="#/' + a.id + '">' + a.ico + esc(a.txt) + "</a>";
+      var on = a.id === atual || (a.outras || []).indexOf(atual) >= 0;
+      return '<a class="app-tab' + (on ? " is-on" : "") + '" href="#/' + a.id + '">' + a.ico + esc(a.txt) + "</a>";
     }).join("");
+    // no celular as abas rolam de lado: deixa a aba atual visível
+    var tabOn = $("#appTabsIn .is-on"), trilho = $("#appTabsIn");
+    if (tabOn && trilho.scrollWidth > trilho.clientWidth) trilho.scrollLeft = Math.max(0, tabOn.offsetLeft - (trilho.clientWidth - tabOn.offsetWidth) / 2);
   }
 
   async function render() {
     if (!S.perfil) return;
     var r = rota();
-    var permitidas = abas().map(function (a) { return a.id; });
+    var permitidas = [];
+    abas().forEach(function (a) { permitidas.push(a.id); (a.outras || []).forEach(function (x) { permitidas.push(x); }); });
     var nome = permitidas.indexOf(r.nome) >= 0 ? r.nome : rotaPadrao();
     desenharAbas(nome);
     window.scrollTo(0, 0);
     try {
       if (nome === "fad1") await telaFad1(r.p);
-      else if (nome === "svs") await telaSvs(r.p);
+      else if (TIPOS_ACAO[nome]) await telaLancamentos(r.p, nome);
       else if (nome === "consolidado") await telaConsolidado(r.p);
-      else if (nome === "svs-consolidado") await telaSvsConsolidado(r.p);
+      else if (/^(svs|edl|pve)-consolidado$/.test(nome)) await telaAcaoConsolidado(r.p, nome.split("-")[0]);
       else if (nome === "equipe") await telaEquipe(r.p);
       else $("#view").innerHTML = '<div class="vazio-box">Seu usuário ainda não tem acesso a nenhuma tela. Fale com o administrador.</div>';
     } catch (e) {
@@ -283,7 +294,7 @@
       '<div class="login">' +
       '<div class="login__marca">' +
       '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="20" cy="20" r="10.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.5 2.5"/></svg>' +
-      "<h1>Entrar no sistema</h1><p>FAD-07 semanal e SVS na Rua · CF Lenice · CF Lourenço · CMS Décio</p></div>" +
+      "<h1>Entrar no sistema</h1><p>FAD-01, FAD-07, SVS na Rua, EDL e PVE · CF Lenice · CF Lourenço · CMS Décio</p></div>" +
       (msgErro ? aviso("erro", esc(msgErro)) : "") +
       '<div class="card">' +
       '<form id="fLogin" autocomplete="on">' +
@@ -504,20 +515,31 @@
   function fmtPct(p) { return p == null ? "—" : String(p).replace(".", ",") + "%"; }
   function fmtDec(n) { return n == null || n === "" ? "" : Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 2 }); }
 
+  // ações especiais lançadas com o mesmo formulário do FAD-01
+  var TIPOS_ACAO = {
+    svs: { nome: "SVS na Rua", curto: "SVS", meu: "Meu SVS na Rua", quinta: true,
+      desc: "Toda quinta-feira acontece o SVS na Rua." },
+    edl: { nome: "EDL", curto: "EDL", meu: "Minha ação de EDL",
+      desc: "Lance aqui o trabalho feito na ação de EDL, em qualquer dia." },
+    pve: { nome: "PVE (armadilha)", curto: "PVE", meu: "Minha ação de PVE (armadilha)",
+      desc: "Lance aqui o trabalho feito na ação de PVE (armadilha), em qualquer dia." }
+  };
+  function tipoDoLanc(l) { return l.acao_tipo || (l.svs_acao_id ? "svs" : null); }
+  function nomeDia(d) { return (d.getDay() === 4 ? "Quinta" : D.DIAS_CURTOS[d.getDay()]) + ", " + D.dma(d); }
   function cfgModo(modo) {
-    return modo === "svs"
-      ? { rota: "svs", passo: 7, ajustar: D.quintaDaSemana, inicial: function () { return D.ultimaQuinta(D.hoje()); } }
-      : { rota: "fad1", passo: 1, ajustar: function (d) { return d; }, inicial: function () { return D.hoje(); } };
+    if (modo === "svs") return { rota: "svs", passo: 7, ajustar: D.quintaDaSemana, inicial: function () { return D.ultimaQuinta(D.hoje()); } };
+    return { rota: modo, passo: 1, ajustar: function (d) { return d; }, inicial: function () { return D.hoje(); } };
   }
 
   async function telaLancamentos(p, modo) {
     var cfg = cfgModo(modo);
     var svs = modo === "svs";
+    var esp = modo !== "fad1", tipo = esp ? TIPOS_ACAO[modo] : null; // esp = ação especial (SVS, EDL, PVE)
     var dia = p.get("data") ? cfg.ajustar(D.parse(p.get("data"))) : cfg.inicial();
     var agId = agenteInicial(p);
-    var titEyebrow = svs ? "SVS na Rua · quintas-feiras" : "FAD-01 · trabalho do dia";
+    var titEyebrow = svs ? "SVS na Rua · quintas-feiras" : esp ? tipo.nome + " · qualquer dia" : "FAD-01 · trabalho do dia";
     if (!agId) {
-      $("#view").innerHTML = cabecalho(titEyebrow, svs ? "Lançar quinta-feira" : "Lançar o dia", "") +
+      $("#view").innerHTML = cabecalho(titEyebrow, svs ? "Lançar quinta-feira" : esp ? "Lançar " + tipo.nome : "Lançar o dia", "") +
         '<div class="vazio-box">Nenhum agente vinculado a você ainda.' + (isGestor() ? ' Cadastre a equipe em <a class="lnk" href="#/equipe">Equipe</a>.' : " Fale com o administrador.") + "</div>";
       return;
     }
@@ -528,12 +550,12 @@
     var seg = D.segunda(dia);
     var semana = await q(sb.from("fad7_semanas").select("id,status").eq("agente_id", agId).eq("semana_inicio", D.iso(seg)).maybeSingle());
     var travado = semana && semana.status === "conferido" && !gestor;
-    var acao = svs ? await q(sb.from("svs_acoes").select("*").eq("data", D.iso(dia)).maybeSingle()) : null;
+    var acao = esp ? await q(sb.from("svs_acoes").select("*").eq("tipo", modo).eq("data", D.iso(dia)).maybeSingle()) : null;
     var lista;
-    if (svs) lista = acao ? await q(sb.from("fad1_lancamentos").select("*").eq("agente_id", agId).eq("svs_acao_id", acao.id).order("created_at")) : [];
+    if (esp) lista = acao ? await q(sb.from("fad1_lancamentos").select("*").eq("agente_id", agId).eq("svs_acao_id", acao.id).order("created_at")) : [];
     else lista = await q(sb.from("fad1_lancamentos").select("*").eq("agente_id", agId).eq("data", D.iso(dia)).order("created_at"));
-    var exped = svs ? null : await carregarExpediente(agId, D.iso(dia));
-    var semanaF1 = svs ? [] : await q(sb.from("fad1_lancamentos").select("imoveis_informados,res_residencia,res_comercio,res_tb,res_outros").eq("agente_id", agId).gte("data", D.iso(seg)).lte("data", D.iso(D.soma(seg, 6))));
+    var exped = esp ? null : await carregarExpediente(agId, D.iso(dia));
+    var semanaF1 = esp ? [] : await q(sb.from("fad1_lancamentos").select("imoveis_informados,res_residencia,res_comercio,res_tb,res_outros").eq("agente_id", agId).gte("data", D.iso(seg)).lte("data", D.iso(D.soma(seg, 6))));
 
     var editar = p.get("editar");
     if (editar && !travado) {
@@ -545,15 +567,15 @@
     var ehProprio = S.agente && S.agente.id === agId;
     var se = D.se(dia);
     var html = cabecalho(titEyebrow,
-      svs ? (ehProprio ? "Meu SVS na Rua" : "SVS na Rua de " + ag.nome) : (ehProprio ? "Meu trabalho do dia" : "FAD-01 de " + ag.nome),
-      svs ? "Toda quinta-feira acontece o SVS na Rua. Use o mesmo formulário do FAD-01 — um lançamento por quarteirão ou atividade."
+      esp ? (ehProprio ? tipo.meu : tipo.nome + " de " + ag.nome) : (ehProprio ? "Meu trabalho do dia" : "FAD-01 de " + ag.nome),
+      esp ? tipo.desc + " Use o mesmo formulário do FAD-01 — um lançamento por quarteirão ou atividade."
           : "Lance o FAD-01 de cada atividade do dia (um por quarteirão ou ação). O supervisor recebe a soma no consolidado.");
     var titSel = svs ? "Quinta, " + D.dma(dia) : D.DIAS_CURTOS[dia.getDay()] + ", " + D.dma(dia);
-    var subSel = svs ? ((acao && (acao.local || acao.bairro)) ? [acao.local, acao.bairro].filter(Boolean).join(" · ") : "SE " + se.se + "/" + se.ano)
+    var subSel = esp ? ((acao && (acao.local || acao.bairro)) ? [acao.local, acao.bairro].filter(Boolean).join(" · ") : "SE " + se.se + "/" + se.ano)
                      : "SE " + se.se + "/" + se.ano + (dia.getDay() === 4 ? " · dia de SVS na Rua" : "");
     html += '<div class="filtros">' + seletorHtml("selDia", titSel, subSel) + seletorAgente("selAgente", agId) + "</div>";
 
-    if (svs) {
+    if (esp) {
       html += '<div class="card card--tight"><div class="card__head" style="margin:0"><div><b>Local:</b> ' + esc(acao && acao.local || "não informado") +
         " · <b>Bairro:</b> " + esc(acao && acao.bairro || "não informado") + "</div>" +
         (isGestor() ? '<button class="mini-btn" type="button" id="btnAcao">Editar dados da ação</button>' : "") + "</div></div>";
@@ -570,25 +592,25 @@
       '<div class="kpi kpi--claro"><small>Depósitos</small><b>' + fmtN(t.insp_total) + "</b><span>inspec. · " + fmtN(t.trat_total) + " tratados</span></div>" +
       "</div>";
 
-    if (!svs) {
+    if (!esp) {
       html += '<div class="card card--tight expediente-card"><div><b>Expediente do dia</b>' +
         (exped ? '<span class="small">' + textoExpediente(exped) + "</span>" : '<span class="small"><span class="badge badge--pendente">não informado</span> Programado, trabalhado e outros (1,0 · 0,5 · 0,0).</span>') + "</div>" +
         (travado ? "" : '<button class="mini-btn" type="button" id="btnExp">' + (exped ? "Alterar" : "Informar") + "</button>") + "</div>";
     }
-    html += '<div class="card"><div class="card__head"><h2 style="margin:0">' + (svs ? "Lançamentos da ação" : "Lançamentos do dia") + " (" + lista.length + ")</h2>" +
+    html += '<div class="card"><div class="card__head"><h2 style="margin:0">' + (esp ? "Lançamentos da ação" : "Lançamentos do dia") + " (" + lista.length + ")</h2>" +
       (travado ? "" : '<button class="btn btn--jade btn--sm" type="button" id="btnNovo">+ Novo lançamento</button>') + "</div>";
-    if (!lista.length) html += '<div class="vazio-box">Nenhum FAD-01 lançado ' + (svs ? "nesta ação" : "neste dia") + " ainda." + (travado ? "" : " Toque em <b>Novo lançamento</b>.") + "</div>";
+    if (!lista.length) html += '<div class="vazio-box">Nenhum FAD-01 lançado ' + (esp ? "nesta ação" : "neste dia") + " ainda." + (travado ? "" : " Toque em <b>Novo lançamento</b>.") + "</div>";
     html += '<div class="lista">' + lista.map(function (l, idx) {
       var c = calcFad1(l);
       return '<div class="item"><div class="item__info"><b>' + (idx + 1) + ". " + esc(l.quarteirao ? "Quarteirão " + l.quarteirao : (ACOES[l.acao] || "Lançamento")) + (l.concluido === true ? ' <span class="badge badge--conferido">concluído</span>' : l.concluido === false ? ' <span class="badge badge--pendente">não concluído</span>' : "") +
-        (!svs && l.svs_acao_id ? ' <span class="badge badge--svs">SVS na Rua</span>' : "") + "</b>" +
+        (!esp && tipoDoLanc(l) ? ' <span class="badge badge--' + tipoDoLanc(l) + '">' + esc(TIPOS_ACAO[tipoDoLanc(l)].nome) + "</span>" : "") + "</b>" +
         "<span>Inspec. " + c.res_total + " · Inform. " + num(l.imoveis_informados) + " · Pend. " + fmtPct(c.pend_pct) + " · Dep. " + c.insp_total + "/" + c.trat_total + " trat." +
         (l.eliminados ? " · Elim. " + l.eliminados : "") + (l.trat_quantidade ? " · " + esc(l.trat_tipo || "larvicida") + " " + fmtDec(l.trat_quantidade) + " " + esc(l.trat_unidade || "") : "") + "</span></div>" +
         '<div class="item__acoes">' + (travado ? '<button class="mini-btn" type="button" data-ver="' + l.id + '">Ver</button>' :
           '<button class="mini-btn" type="button" data-ed="' + l.id + '">Editar</button><button class="mini-btn" type="button" data-del="' + l.id + '">Excluir</button>') + "</div></div>";
     }).join("") + "</div></div>";
 
-    if (!svs) {
+    if (!esp) {
       var ts = somaFad1(semanaF1);
       html += '<div class="card card--tight"><b>Semana ' + D.dm(seg) + " a " + D.dm(D.soma(seg, 6)) + " (SE " + D.se(seg).se + "):</b> " + ts.n + " FAD-01 · INFOR " + fmtN(ts.imoveis_informados) + " · VIST " + fmtN(ts.res_total) +
         '<p class="small muted" style="margin-top:4px">O supervisor recebe a soma da semana no consolidado (INFOR = imóveis informados, VIST = imóveis inspecionados).</p></div>';
@@ -616,7 +638,7 @@
       });
     });
     var ba = $("#btnAcao");
-    if (ba) ba.addEventListener("click", function () { editarAcao(acao, dia); });
+    if (ba) ba.addEventListener("click", function () { editarAcao(acao, dia, modo); });
     var be = $("#btnExp");
     if (be) be.addEventListener("click", function () {
       abrirModal("Expediente · " + D.DIAS_CURTOS[dia.getDay()] + " " + D.dma(dia),
@@ -655,7 +677,10 @@
   }
 
   async function formFad1(o) {
-    var svs = o.modo === "svs", reg = o.reg, ag = o.ag, cl = o.cl, dia = o.dia;
+    var svs = o.modo === "svs", esp = o.modo !== "fad1", tipo = esp ? TIPOS_ACAO[o.modo] : null;
+    var reg = o.reg, ag = o.ag, cl = o.cl, dia = o.dia;
+    // tipo de ação do lançamento: o que já estava gravado ou o da tela (SVS, EDL, PVE)
+    var tipoLanc = reg ? tipoDoLanc(reg) : (esp ? o.modo : null);
     var v = {};
     if (reg) v = Object.assign({}, reg);
     else {
@@ -666,7 +691,6 @@
       if (!v.estrato && cl) v.estrato = cl.estrato;
       if (!v.bairro && cl) v.bairro = cl.sigla === "lourenco" ? "148" : "149";
       if (!v.territorio) v.territorio = ag.territorio;
-      if (svs && !v.nome_evento) v.nome_evento = "SVS na Rua";
     }
     if (!reg || reg.semana == null) v.semana = D.se(dia).se;
     var dataIni = reg ? D.parse(reg.data) : dia;
@@ -688,13 +712,13 @@
     var estOpts = [["5312", "5312"], ["5316", "5316"], ["5317", "5317"]];
     if (v.estrato && !estOpts.some(function (o2) { return o2[0] === v.estrato; })) estOpts.push([v.estrato, v.estrato]);
 
-    var html = cabecalho(svs ? "SVS na Rua · FAD-01" : "FAD-01 · trabalho do dia",
+    var html = cabecalho(esp ? tipo.nome + " · FAD-01" : "FAD-01 · trabalho do dia",
       (reg ? "Editar lançamento" : "Novo lançamento") + " · " + D.DIAS_CURTOS[dia.getDay()] + " " + D.dma(dia),
       ag.nome + " · Mat. " + (ag.matricula_exibicao || ag.matricula) + " · " + (cl ? cl.nome_curto : ""));
     html += '<form id="fFad1" class="fad1" novalidate>';
 
     html += '<section class="card"><h2>Identificação</h2><div class="grade-campos">' +
-      '<label class="campo campo--data"><span>Data da ação' + (svs ? " (quinta-feira)" : "") + '</span><input class="inp" id="f1Data" type="date" required max="' + D.iso(D.soma(D.hoje(), 7)) + '" value="' + D.iso(reg ? D.parse(reg.data) : dia) + '"></label>' +
+      '<label class="campo campo--data"><span>Data da ação' + (tipoLanc === "svs" ? " (quinta-feira)" : "") + '</span><input class="inp" id="f1Data" type="date" required max="' + D.iso(D.soma(D.hoje(), 7)) + '" value="' + D.iso(reg ? D.parse(reg.data) : dia) + '"></label>' +
       '<label class="campo"><span>RA</span><input class="inp" value="19" readonly></label>' +
       '<label class="campo"><span>Bairro</span>' + sel("bairro", [["148", "148 · Paciência"], ["149", "149 · Santa Cruz"]], "—") + "</label>" +
       '<label class="campo"><span>Localidade</span>' + sel("localidade", [["0000", "0000"], ["0984", "0984"]], "—") + "</label>" +
@@ -798,7 +822,7 @@
       if (!seManual) $('#fFad1 [data-t="semana"]').value = D.se(nd).se;
       var h1 = $(".pg-head h1");
       if (h1) h1.textContent = (reg ? "Editar lançamento" : "Novo lançamento") + " · " + D.DIAS_CURTOS[nd.getDay()] + " " + D.dma(nd);
-      this.classList.toggle("inp--erro", svs && nd.getDay() !== 4);
+      this.classList.toggle("inp--erro", tipoLanc === "svs" && nd.getDay() !== 4);
     });
     var voltar = function () { ir(o.cfg.rota, { data: D.iso(dia), agente: ag.id }); };
     $("#btnVoltar").addEventListener("click", voltar);
@@ -808,8 +832,8 @@
       var btn = $("#btnSalvarF1");
       var dataForm = $("#f1Data").value;
       if (!dataForm) { toast("Informe a data da ação.", "erro"); $("#f1Data").focus(); return; }
-      if (svs && D.parse(dataForm).getDay() !== 4) { toast("O SVS na Rua acontece às quintas-feiras. Escolha uma quinta-feira.", "erro"); $("#f1Data").focus(); return; }
-      var dados = { agente_id: ag.id, data: dataForm, svs: svs, extras: {} };
+      if (tipoLanc === "svs" && D.parse(dataForm).getDay() !== 4) { toast("O SVS na Rua acontece às quintas-feiras. Escolha uma quinta-feira.", "erro"); $("#f1Data").focus(); return; }
+      var dados = { agente_id: ag.id, data: dataForm, acao_tipo: tipoLanc, extras: {} };
       if (reg) dados.id = reg.id;
       var erro = null;
       $$("#fFad1 [data-f]").forEach(function (el) {
@@ -855,7 +879,7 @@
           await rpc("semana_dados_salvar", { p_agente: ag.id, p_data: dataForm, p_dados: sem });
         }
         await rpc("fad1_salvar", { p_dados: dados });
-        toast((svs ? "SVS na Rua salvo" : "FAD-01 salvo") + (dataForm !== D.iso(dia) ? " em " + D.dma(dataForm) + "." : "."), "ok");
+        toast((esp ? tipo.nome + " salvo" : "FAD-01 salvo") + (dataForm !== D.iso(dia) ? " em " + D.dma(dataForm) + "." : "."), "ok");
         ir(o.cfg.rota, { data: dataForm, agente: ag.id });
       } catch (err) { toast(traduz(err), "erro"); ocupado(btn, false); }
     });
@@ -887,16 +911,15 @@
     }).join("");
   }
   async function telaFad1(p) { return telaLancamentos(p, "fad1"); }
-  async function telaSvs(p) { return telaLancamentos(p, "svs"); }
-
-  function editarAcao(acao, qui) {
-    abrirModal("SVS na Rua · " + D.dma(qui),
+  function editarAcao(acao, qui, modo) {
+    modo = modo || "svs";
+    abrirModal(TIPOS_ACAO[modo].nome + " · " + D.dma(qui),
       '<label class="campo"><span>Local / ponto de encontro</span><input class="inp" id="aLocal" maxlength="160" value="' + esc(acao && acao.local || "") + '"></label>' +
       '<label class="campo"><span>Bairro / comunidade</span><input class="inp" id="aBairro" maxlength="120" value="' + esc(acao && acao.bairro || "") + '"></label>' +
       '<label class="campo"><span>Observações da ação</span><textarea class="txt" id="aObs" maxlength="1000">' + esc(acao && acao.observacoes || "") + "</textarea></label>",
       [{ txt: "Cancelar" }, {
         txt: "Salvar", classe: "btn--solid", acao: async function () {
-          var a = acao || await rpc("svs_acao_garantir", { p_data: D.iso(qui) });
+          var a = acao || await rpc("acao_garantir", { p_tipo: modo, p_data: D.iso(qui) });
           await q(sb.from("svs_acoes").update({ local: $("#aLocal").value.trim() || null, bairro: $("#aBairro").value.trim() || null, observacoes: $("#aObs").value.trim() || null }).eq("id", a.id));
           toast("Dados da ação salvos.", "ok");
           render();
@@ -1440,7 +1463,7 @@
   }
 
   function csvFad1(nome, regs, inds) {
-    var cab = ["Data", "Dia", "Unidade", "Matrícula", "Agente", "SVS na Rua", "RA", "Bairro", "Localidade", "CUS", "Estrato", "Território", "Ciclo", "Semana", "Ação", "Quarteirão", "Concluído",
+    var cab = ["Data", "Dia", "Unidade", "Matrícula", "Agente", "Ação especial", "RA", "Bairro", "Localidade", "CUS", "Estrato", "Território", "Ciclo", "Semana", "Ação", "Quarteirão", "Concluído",
       "TP de PVE", "Código (PE/PC/OVT)", "Visita (PE/PC)", "Mês (OVT/SESPAR)", "Ação principal", "Ação apoio", "Nome (evento/prédio)", "Notificações/atendimentos",
       "Residência", "Comércio", "TB", "Outros", "Total", "Imóveis inspecionados", "Imóveis informados", "Recusado", "Fechado", "Abandonado", "Vazio", "Total pendência", "% pendência",
       "Tratamento tipo", "Quantidade", "Unidade", "Qtd. depósito"]
@@ -1449,7 +1472,7 @@
     var L = [cab];
     regs.slice().sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; }).forEach(function (r) {
       var a = agente(r.agente_id) || {}, c = clinica(r.clinica_id) || {}, k = calcFad1(r);
-      L.push([D.dma(r.data), D.DIAS_CURTOS[D.parse(r.data).getDay()], c.nome || "", a.matricula_exibicao || a.matricula || "", a.nome || "", r.svs_acao_id ? "Sim" : "",
+      L.push([D.dma(r.data), D.DIAS_CURTOS[D.parse(r.data).getDay()], c.nome || "", a.matricula_exibicao || a.matricula || "", a.nome || "", tipoDoLanc(r) ? TIPOS_ACAO[tipoDoLanc(r)].nome : "",
         r.ra, r.bairro, r.localidade, r.cus, r.estrato, r.territorio, r.ciclo, r.semana, ACOES[r.acao] || "", r.quarteirao, r.concluido == null ? "" : r.concluido ? "Sim" : "Não",
         r.tp_pve, r.codigo_pe, r.visita_pe, r.mes_ovt, r.acao_principal, r.acao_apoio, r.nome_evento, r.qt_notificacoes,
         r.res_residencia, r.res_comercio, r.res_tb, r.res_outros, k.res_total, k.res_total, r.imoveis_informados, r.pend_recusado, r.pend_fechado, r.pend_abandonado, r.pend_vazio, k.pend_total,
@@ -1519,19 +1542,28 @@
     });
   }
 
-  async function telaSvsConsolidado(p) {
-    var qui = p.get("data") ? D.quintaDaSemana(D.parse(p.get("data"))) : D.ultimaQuinta(D.hoje());
+  function subAbasAcoes(modo) {
+    return '<div class="sub-tabs" style="margin:0 0 12px">' + Object.keys(TIPOS_ACAO).map(function (k) {
+      return '<a class="sub-tab' + (k === modo ? " is-on" : "") + '" href="#/' + k + '-consolidado">' + esc(TIPOS_ACAO[k].nome) + "</a>";
+    }).join("") + "</div>";
+  }
+
+  async function telaAcaoConsolidado(p, modo) {
+    var tipo = TIPOS_ACAO[modo], svs = modo === "svs", rotaCons = modo + "-consolidado";
+    var cfg = cfgModo(modo);
     var filtro = p.get("clinica") || "";
     var todas = p.get("todas") === "1";
-    carregando("Consolidando o SVS na Rua…");
+    carregando("Consolidando " + tipo.nome + "…");
     var res = await Promise.all([
-      q(sb.from("svs_acoes").select("*").eq("data", D.iso(qui)).maybeSingle()),
-      q(sb.from("svs_acoes").select("id,data,local,bairro,fad1_lancamentos(res_total,imoveis_informados,agente_id)").order("data", { ascending: false }).limit(12)),
+      q(sb.from("svs_acoes").select("id,data,local,bairro,fad1_lancamentos(res_total,imoveis_informados,agente_id)").eq("tipo", modo).order("data", { ascending: false }).limit(12)),
       recarregarAgentes()
     ]);
-    var acao = res[0], hist = res[1];
+    var hist = res[0] || [];
+    // sem data escolhida: SVS = última quinta; EDL/PVE = última ação registrada (ou hoje)
+    var qui = p.get("data") ? cfg.ajustar(D.parse(p.get("data"))) : (svs ? D.ultimaQuinta(D.hoje()) : (hist[0] ? D.parse(hist[0].data) : D.hoje()));
+    var acao = await q(sb.from("svs_acoes").select("*").eq("tipo", modo).eq("data", D.iso(qui)).maybeSingle());
     var regs = acao ? await q(sb.from("fad1_lancamentos").select("*").eq("svs_acao_id", acao.id)) : [];
-    var inds = S.ind.filter(function (i) { return i.ativo || regs.some(function (r) { return r.extras && r.extras[String(i.id)] != null; }); });
+    var inds = svs ? S.ind.filter(function (i) { return i.ativo || regs.some(function (r) { return r.extras && r.extras[String(i.id)] != null; }); }) : [];
     var blocos = blocosFad1(regs, filtro);
     var cols = colunasFad1(todas, inds);
     var regsVis = regs.filter(function (r) { return blocos.some(function (b) { return b.cl.id === r.clinica_id; }); });
@@ -1539,10 +1571,11 @@
     var nAg = 0, nLanc = 0; blocos.forEach(function (b) { nAg += b.linhas.length; nLanc += b.lancaram; });
     var par = function (extra) { return Object.assign({ data: D.iso(qui), clinica: filtro, todas: todas ? "1" : "" }, extra || {}); };
 
-    var html = cabecalho("Supervisor · SVS na Rua", "Consolidado da ação",
-      "FAD-01 lançados no SVS na Rua — somados por agente, por clínica e da ação com as três clínicas juntas.",
+    var html = cabecalho("Supervisor · " + tipo.nome, "Consolidado da ação",
+      "FAD-01 lançados em " + tipo.nome + " — somados por agente, por clínica e da ação com as três clínicas juntas.",
       '<div class="acoes"><button class="btn btn--ghost btn--sm" type="button" id="btnCsv">Baixar planilha (CSV)</button><button class="btn btn--solid btn--sm" type="button" id="btnImp">Imprimir</button></div>');
-    html += '<div class="filtros">' + seletorHtml("selQui", "Quinta, " + D.dma(qui), acao && (acao.local || acao.bairro) ? [acao.local, acao.bairro].filter(Boolean).join(" · ") : "SVS na Rua") + filtroClinicasHtml(filtro) + "</div>";
+    html += subAbasAcoes(modo);
+    html += '<div class="filtros">' + seletorHtml("selQui", nomeDia(qui), acao && (acao.local || acao.bairro) ? [acao.local, acao.bairro].filter(Boolean).join(" · ") : tipo.nome) + filtroClinicasHtml(filtro) + "</div>";
     html += '<div class="card card--tight"><div class="card__head" style="margin:0"><div><b>Local:</b> ' + esc(acao && acao.local || "não informado") + " · <b>Bairro:</b> " + esc(acao && acao.bairro || "não informado") + "</div>" +
       '<div class="acoes"><label class="check"><input type="checkbox" id="chTodas"' + (todas ? " checked" : "") + '> Todas as colunas</label><button class="mini-btn" type="button" id="btnAcao">Editar dados da ação</button></div></div></div>';
 
@@ -1552,28 +1585,29 @@
       '<div class="kpi kpi--claro"><small>Depósitos</small><b>' + fmtN(g.insp_total) + "</b><span>inspec. · " + fmtN(g.trat_total) + " trat. · " + fmtN(g.eliminados) + " elim.</span></div>" +
       inds.filter(function (i) { return i.ativo; }).map(function (i) { return '<div class="kpi kpi--claro"><small>' + esc(i.nome) + "</small><b>" + fmtN(g.ext[String(i.id)] || 0) + "</b><span>total da ação</span></div>"; }).join("") +
       "</div>";
-    if (!acao) html += aviso("info", "Ainda não há lançamentos para esta quinta-feira. Os agentes lançam em <b>SVS na Rua</b>; você também pode lançar por eles.");
+    if (!acao) html += aviso("info", (svs ? "Ainda não há lançamentos para esta quinta-feira." : "Ainda não há lançamentos de " + esc(tipo.nome) + " neste dia.") +
+      " Os agentes lançam na aba <b>" + esc(tipo.nome) + "</b>; você também pode lançar por eles." + (!svs && hist.length ? " Veja as datas com lançamento em <b>Últimas ações</b>." : ""));
     html += tabelasFad1Html(blocos, cols, "Total da ação · " + blocos.length + " clínicas juntas");
 
     html += '<section class="card"><h2>Últimas ações</h2>' + (hist.length ? '<div class="lista">' + hist.map(function (h) {
       var ls = h.fad1_lancamentos || [], ti = 0, tv = 0, ags = {};
       ls.forEach(function (l) { tv += l.res_total || 0; ti += l.imoveis_informados || 0; ags[l.agente_id] = 1; });
-      return '<a class="item" href="#/svs-consolidado?data=' + h.data + '"><div class="item__info"><b>Quinta, ' + D.dma(h.data) + "</b><span>" + esc([h.local, h.bairro].filter(Boolean).join(" · ") || "Local não informado") + "</span></div>" +
+      return '<a class="item" href="#/' + rotaCons + "?data=" + h.data + '"><div class="item__info"><b>' + nomeDia(D.parse(h.data)) + "</b><span>" + esc([h.local, h.bairro].filter(Boolean).join(" · ") || "Local não informado") + "</span></div>" +
         '<span class="small mono">' + Object.keys(ags).length + " agente(s) · inspec. " + fmtN(tv) + " · inform. " + fmtN(ti) + "</span></a>";
     }).join("") + "</div>" : '<p class="muted small">Nenhuma ação registrada ainda.</p>') + "</section>";
 
     $("#view").innerHTML = html;
-    ligarSeletor("selQui", qui, 7, D.quintaDaSemana, function (nova) { ir("svs-consolidado", par({ data: D.iso(nova) })); });
-    $$("#filtroCl [data-cl]").forEach(function (b) { b.addEventListener("click", function () { ir("svs-consolidado", par({ clinica: b.dataset.cl })); }); });
-    $("#chTodas").addEventListener("change", function () { ir("svs-consolidado", par({ todas: this.checked ? "1" : "" })); });
-    $$("tr[data-ag]").forEach(function (tr) { tr.addEventListener("click", function () { ir("svs", { data: D.iso(qui), agente: tr.dataset.ag }); }); });
-    $("#btnAcao").addEventListener("click", function () { editarAcao(acao, qui); });
-    $("#btnCsv").addEventListener("click", function () { csvFad1("svs-na-rua-" + D.iso(qui) + ".csv", regsVis, inds); });
+    ligarSeletor("selQui", qui, cfg.passo, cfg.ajustar, function (nova) { ir(rotaCons, par({ data: D.iso(nova) })); });
+    $$("#filtroCl [data-cl]").forEach(function (b) { b.addEventListener("click", function () { ir(rotaCons, par({ clinica: b.dataset.cl })); }); });
+    $("#chTodas").addEventListener("change", function () { ir(rotaCons, par({ todas: this.checked ? "1" : "" })); });
+    $$("tr[data-ag]").forEach(function (tr) { tr.addEventListener("click", function () { ir(modo, { data: D.iso(qui), agente: tr.dataset.ag }); }); });
+    $("#btnAcao").addEventListener("click", function () { editarAcao(acao, qui, modo); });
+    $("#btnCsv").addEventListener("click", function () { csvFad1((svs ? "svs-na-rua-" : modo + "-") + D.iso(qui) + ".csv", regsVis, inds); });
     $("#btnImp").addEventListener("click", function () {
       var cp = colunasFad1(false, inds.filter(function (i) { return i.ativo; }));
       var cab = "<tr><th>Mat.</th><th>Agente</th>" + cp.map(function (c) { return "<th>" + esc(c.t) + "</th>"; }).join("") + "</tr>";
       var cel = function (t, c) { var v = valorCol(t, c); return "<td>" + (c.pct ? fmtPct(v) : v) + "</td>"; };
-      var h = '<div class="fp-pag"><h2>SVS NA RUA · QUINTA-FEIRA ' + D.dma(qui) + " · COMPLEXO URUCÂNIA (CAP 5.3)</h2>" +
+      var h = '<div class="fp-pag"><h2>' + esc(tipo.nome.toUpperCase()) + " · " + esc(D.DIAS_CURTOS[qui.getDay()].toUpperCase()) + " " + D.dma(qui) + " · COMPLEXO URUCÂNIA (CAP 5.3)</h2>" +
         "<p>Local: <b>" + esc(acao && acao.local || "—") + "</b> · Bairro: <b>" + esc(acao && acao.bairro || "—") + "</b></p>";
       blocos.forEach(function (b) {
         h += '<h2 style="font-size:10pt;margin-top:4mm">' + esc(b.cl.nome.toUpperCase()) + " · CUS " + esc(b.cl.cus || "") + " · ESTRATO " + esc(b.cl.estrato || "") + "</h2><table><thead>" + cab + "</thead><tbody>" +

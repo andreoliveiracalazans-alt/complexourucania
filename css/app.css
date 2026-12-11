@@ -359,3 +359,9 @@ output.auto.auto--neg{ background:#B42318; }
 .expediente-card { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; }
 .expediente-card .small { display: block; margin-top: 3px; }
 .grade-exp { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+
+/* ---------- ações EDL e PVE (armadilha) ---------- */
+a.sub-tab{ text-decoration:none; color:inherit; }
+a.sub-tab.is-on{ color:#fff; }
+.badge--edl{ color:#0B4F6C; background:rgba(14,116,144,.1); border-color:rgba(14,116,144,.3); }
+.badge--pve{ color:#4A2A7A; background:rgba(109,40,217,.09); border-color:rgba(109,40,217,.28); }
