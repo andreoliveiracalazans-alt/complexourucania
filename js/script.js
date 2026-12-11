@@ -122,9 +122,16 @@
     if (lastFocused) lastFocused.focus();
   }
 
+  // documentos protegidos: só abrem para quem entrou no sistema (link temporário do Supabase)
   document.querySelectorAll("[data-preview]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      openModal(btn.dataset.preview, btn.dataset.title);
+    btn.addEventListener("click", async function () {
+      var nome = btn.dataset.preview;
+      if (!window.DocsProtegidos) { openModal(nome, btn.dataset.title); return; }
+      if (btn.dataset.ocupado) return;
+      btn.dataset.ocupado = "1";
+      try { openModal(await window.DocsProtegidos.url(nome, false), btn.dataset.title); }
+      catch (e) { window.DocsProtegidos.tratarErro(e); }
+      finally { delete btn.dataset.ocupado; }
     });
   });
 

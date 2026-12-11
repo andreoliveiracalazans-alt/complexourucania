@@ -254,9 +254,10 @@
   async function recarregarAgentes() { S.agentes = await q(sb.from("agentes").select("*").order("nome")); }
 
   // volta para outra página do site depois do login (ex.: busca de agentes)
+  // depois do login, volta para a página do site que pediu (busca de agentes ou documentos das unidades)
   function voltarSePedido() {
     var v = new URLSearchParams(location.search).get("voltar");
-    if (v && ["agentes.html"].indexOf(v) >= 0) { location.replace(v); return true; }
+    if (v && /^(agentes|lenice|lourenco|decio|index)\.html(#[\w-]*)?$/.test(v)) { location.replace(v); return true; }
     return false;
   }
 
@@ -1319,6 +1320,12 @@
     return base.replace(/[^\p{L}\p{N} ._-]/gu, "").replace(/\s+/g, " ").trim();
   }
 
+  // modelos em branco dos formulários: link temporário da área protegida (bucket "documentos")
+  if (window.Formularios) window.Formularios.resolverUrl = async function (nome) {
+    var r = await sb.storage.from("documentos").createSignedUrl(nome, 120);
+    if (r.error || !r.data) throw new Error("Não foi possível abrir o formulário em branco. Entre de novo no sistema.");
+    return r.data.signedUrl;
+  };
   var urlPdf = null;
   async function baixarFormulario(tipo, folhas, nome) {
     if (!window.Formularios) throw new Error("O gerador de formulários não carregou. Recarregue a página.");

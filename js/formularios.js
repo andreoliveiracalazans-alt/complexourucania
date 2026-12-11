@@ -8,9 +8,10 @@
 (function (raiz) {
   "use strict";
 
+  // ficam no bucket privado "documentos" do Supabase; o app informa o link temporário (api.resolverUrl)
   var MODELOS = {
-    peba: "assets/docs/peba-controle-semanal.pdf",
-    resumo: "assets/docs/fad-07-resumo-semanal.pdf"
+    peba: "peba-controle-semanal.pdf",
+    resumo: "fad-07-resumo-semanal.pdf"
   };
   var LIB = "js/vendor/pdf-lib.min.js";
   var cacheModelo = {};
@@ -25,12 +26,13 @@
       document.head.appendChild(s);
     });
   }
-  function carregarModelo(tipo) {
-    if (cacheModelo[tipo]) return Promise.resolve(cacheModelo[tipo]);
-    return fetch(MODELOS[tipo], { cache: "force-cache" }).then(function (r) {
-      if (!r.ok) throw new Error("Formulário em branco não encontrado (" + MODELOS[tipo] + ").");
-      return r.arrayBuffer();
-    }).then(function (b) { cacheModelo[tipo] = b; return b; });
+  async function carregarModelo(tipo) {
+    if (cacheModelo[tipo]) return cacheModelo[tipo];
+    var url = api.resolverUrl ? await api.resolverUrl(MODELOS[tipo]) : "assets/docs/" + MODELOS[tipo];
+    var r = await fetch(url);
+    if (!r.ok) throw new Error("Formulário em branco não encontrado (" + MODELOS[tipo] + ").");
+    cacheModelo[tipo] = await r.arrayBuffer();
+    return cacheModelo[tipo];
   }
 
   /* ---------- texto ---------- */

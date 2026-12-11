@@ -220,7 +220,7 @@
    Cole o ID da sua planilha entre as aspas abaixo.
    O mesmo ID usado em agentes.html e calendario.html.
    ================================================================ */
-const SHEET_ID = "";  // ← ID da planilha Complexo Urucânia
+const SHEET_ID = "";  // sem planilha externa: a planilha do Drive tem endereços de EDLs e ovitrampas (só com login)
 
 const SEED_CURSOS = [
   {nome:"Agente de Combate às Endemias — Atualização",inst:"SVS/ENSP FIOCRUZ",modal:"Online",area:"Arboviroses",desc:"Atualização técnica para ACEs: Dengue, Zika, Chikungunya e controle vetorial do Aedes aegypti.",ch:40,link:"https://ead.ensp.fiocruz.br/",status:"Disponível",inicio:"",fim:""},
@@ -343,7 +343,7 @@ function parseCSV(text){
 }
 
 async function carregarCursos(){
-  if(!SHEET_ID){setBadge("off","Google Sheets não configurado — usando dados locais");init();return;}
+  if(!SHEET_ID){setBadge("off","Dados do site");init();return;}
   setBadge("load","Carregando cursos do Google Sheets…");
   try{
     const url=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent("Cursos")}`;

@@ -358,7 +358,7 @@ document.querySelectorAll(".vpill[data-tipo]").forEach(p=>{
    Cole o ID da sua planilha entre as aspas abaixo.
    O mesmo ID usado em agentes.html e cursos.html.
    ================================================================ */
-const SHEET_ID = "";  // ← ID da planilha Complexo Urucânia
+const SHEET_ID = "";  // sem planilha externa: a planilha do Drive tem endereços de EDLs e ovitrampas (só com login)
 
 function setBadge(state,msg){
   const b=document.getElementById("calBadge");
@@ -367,7 +367,7 @@ function setBadge(state,msg){
 }
 
 async function carregarCalSheets(){
-  if(!SHEET_ID){ setBadge("off","Dados locais — conecte o Google Sheets em agentes.html"); return; }
+  if(!SHEET_ID){ setBadge("off","Dados do site"); return; }
   setBadge("load","Carregando do Google Sheets…");
   try{
     const url=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent("Calendário 2026")}`;
