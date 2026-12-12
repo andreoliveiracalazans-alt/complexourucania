@@ -73,10 +73,56 @@
     if (/duplicate key.*agentes_matricula/i.test(m)) return "Já existe um agente com esta matrícula.";
     if (/invalid input syntax for type integer/i.test(m)) return "Use apenas números inteiros nos campos de quantidade.";
     if (/violates check constraint/i.test(m)) return "Os valores não podem ser negativos nem fora do padrão. Confira os campos.";
+    if (/captcha/i.test(m)) return "A verificação “não sou um robô” falhou ou expirou. Faça de novo e tente entrar.";
+    if (/rate limit|too many requests|429/i.test(m)) return "Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente de novo.";
     return m;
   }
   async function q(p) { var r = await p; if (r.error) throw new Error(traduz(r.error)); return r.data; }
   async function rpc(nome, args) { return q(sb.rpc(nome, args || {})); }
+  // carrega um script uma vez só
+  var scriptsCarregados = {};
+  function carregarScriptUma(src) {
+    if (!scriptsCarregados[src]) scriptsCarregados[src] = new Promise(function (ok, erro) {
+      var el = document.createElement("script");
+      el.src = src; el.async = true;
+      el.onload = ok;
+      el.onerror = function () { delete scriptsCarregados[src]; erro(new Error("Sem conexão com a internet. Verifique e tente de novo.")); };
+      document.head.appendChild(el);
+    });
+    return scriptsCarregados[src];
+  }
+
+  /* ---------- CAPTCHA "não sou um robô" (Cloudflare Turnstile) ---------- */
+  var captcha = { id: null, token: null };
+  function captchaAtivo() { return !!CFG.turnstileSiteKey; }
+  async function montarCaptcha(sel) {
+    captcha.id = null; captcha.token = null;
+    var el = $(sel);
+    if (!captchaAtivo() || !el) return;
+    try {
+      if (!window.turnstile) await carregarScriptUma("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit");
+      captcha.id = window.turnstile.render(el, {
+        sitekey: CFG.turnstileSiteKey, language: "pt-br", theme: "light",
+        callback: function (t) { captcha.token = t; },
+        "expired-callback": function () { captcha.token = null; },
+        "error-callback": function () { captcha.token = null; }
+      });
+    } catch (e) {
+      el.innerHTML = aviso("erro", "Não foi possível carregar a verificação “não sou um robô”. Verifique a internet e recarregue a página.");
+    }
+  }
+  function captchaReiniciar() {
+    captcha.token = null;
+    if (window.turnstile && captcha.id != null) { try { window.turnstile.reset(captcha.id); } catch (_) { /* sem widget */ } }
+  }
+  function captchaPendente() {
+    if (captchaAtivo() && !captcha.token) { toast("Confirme a verificação “não sou um robô” antes de entrar.", "erro"); return true; }
+    return false;
+  }
+  function entrar(email, senha) {
+    return sb.auth.signInWithPassword({ email: email, password: senha, options: captchaAtivo() ? { captchaToken: captcha.token } : undefined });
+  }
+
   async function fnAdmin(body) {
     var r = await sb.functions.invoke("admin-usuarios", { body: body });
     if (r.error) {
@@ -299,6 +345,7 @@
       '<form id="fLogin" autocomplete="on">' +
       '<label class="campo"><span>Matrícula</span><input class="inp" id="lMat" name="username" inputmode="numeric" autocomplete="username" placeholder="Ex.: 231041-5" required></label>' +
       '<label class="campo"><span>Senha</span><input class="inp" id="lSenha" name="password" type="password" autocomplete="current-password" required></label>' +
+      (captchaAtivo() ? '<div class="captcha-box" id="captchaBox"></div>' : "") +
       '<button class="btn btn--solid" type="submit" id="lBtn">Entrar</button>' +
       '<p class="small muted">Esqueceu a senha? Peça ao seu supervisor ou ao administrador para redefinir. Não é preciso colocar “10/” antes da matrícula.</p>' +
       "</form></div>" +
@@ -316,19 +363,22 @@
         "</form></div>") +
       "</div>";
 
+    montarCaptcha("#captchaBox");
     $("#fLogin").addEventListener("submit", async function (e) {
       e.preventDefault();
       var btn = $("#lBtn"), mat = normMat($("#lMat").value), senha = $("#lSenha").value;
       if (mat.length < 4) { toast("Informe a matrícula.", "erro"); return; }
+      if (captchaPendente()) return;
       ocupado(btn, true, "Entrando…");
       try {
-        var r = await sb.auth.signInWithPassword({ email: mat + "@" + CFG.dominioLogin, password: senha });
+        var r = await entrar(mat + "@" + CFG.dominioLogin, senha);
         if (r.error) throw r.error;
         await carregarBase();
         if (voltarSePedido()) return;
         render();
       } catch (err) {
         await sb.auth.signOut().catch(function () {});
+        captchaReiniciar(); // o código do CAPTCHA vale uma vez só
         toast(traduz(err), "erro");
         ocupado(btn, false);
       }
@@ -341,15 +391,16 @@
       var mat = normMat($("#bMat").value), s1 = $("#bSenha").value, s2 = $("#bSenha2").value;
       if (s1.length < 6) { toast("A senha precisa ter pelo menos 6 caracteres.", "erro"); return; }
       if (s1 !== s2) { toast("As senhas não conferem.", "erro"); return; }
+      if (captchaPendente()) return;
       ocupado(btn, true, "Criando…");
       try {
         await fnAdmin({ acao: "bootstrap", matricula: mat, senha: s1, nome: $("#bNome").value, codigo: $("#bCod").value });
-        var r = await sb.auth.signInWithPassword({ email: mat + "@" + CFG.dominioLogin, password: s1 });
+        var r = await entrar(mat + "@" + CFG.dominioLogin, s1);
         if (r.error) throw r.error;
         await carregarBase();
         toast("Administrador criado. Bem-vindo!", "ok");
         ir("equipe", { aba: "usuarios" });
-      } catch (err) { toast(traduz(err), "erro"); ocupado(btn, false); }
+      } catch (err) { captchaReiniciar(); toast(traduz(err), "erro"); ocupado(btn, false); }
     });
   }
 
@@ -1241,10 +1292,13 @@
     $("#btnForm").addEventListener("click", function () { abrirFormularios(seg, filtro); });
   }
 
-  function baixarCsv(nome, linhas) {
-    var txt = "﻿" + linhas.map(function (l) {
-      return l.map(function (v) { v = v == null ? "" : String(v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(";");
+  function textoCsv(linhas) {
+    return "\ufeff" + linhas.map(function (l) {
+      return l.map(function (v) { v = v == null ? "" : String(v); return /[;"\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(";");
     }).join("\r\n");
+  }
+  function baixarCsv(nome, linhas) {
+    var txt = textoCsv(linhas);
     var blob = new Blob([txt], { type: "text/csv;charset=utf-8" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = nome;
@@ -1806,7 +1860,7 @@
   async function telaEquipe(p) {
     var aba = p.get("aba") || "agentes";
     var subs = [{ id: "agentes", txt: "Agentes" }];
-    if (isAdmin()) subs.push({ id: "usuarios", txt: "Supervisores e usuários" }, { id: "clinicas", txt: "Clínicas" }, { id: "indicadores", txt: "Campos extras do SVS" });
+    if (isAdmin()) subs.push({ id: "usuarios", txt: "Supervisores e usuários" }, { id: "clinicas", txt: "Clínicas" }, { id: "indicadores", txt: "Campos extras do SVS" }, { id: "backup", txt: "Backup" });
     if (!subs.some(function (s) { return s.id === aba; })) aba = "agentes";
     var html = cabecalho(isAdmin() ? "Administração" : "Supervisor", isAdmin() ? "Menu do administrador" : "Minha equipe",
       isAdmin() ? "Cadastre supervisores, vincule às clínicas, gerencie agentes, logins e os campos extras do SVS na Rua." : "Agentes das clínicas sob sua supervisão: cadastro, login e senha.");
@@ -1817,6 +1871,75 @@
     else if (aba === "usuarios") await subUsuarios();
     else if (aba === "clinicas") subClinicas();
     else if (aba === "indicadores") subIndicadores();
+    else if (aba === "backup") await subBackup();
+  }
+
+  /* ---- Backup (só administrador) ---- */
+  function csvDeTabela(linhas) {
+    var cols = [];
+    linhas.forEach(function (r) { Object.keys(r).forEach(function (k) { if (cols.indexOf(k) < 0) cols.push(k); }); });
+    return textoCsv([cols].concat(linhas.map(function (r) {
+      return cols.map(function (k) { var v = r[k]; return v != null && typeof v === "object" ? JSON.stringify(v) : v; });
+    })));
+  }
+  function carimboAgora() {
+    var d = new Date();
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + "-" + pad2(d.getHours()) + "h" + pad2(d.getMinutes());
+  }
+  function tamanhoArquivo(n) { return n > 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
+  var urlBackup = null;
+  async function subBackup() {
+    var ult = await q(sb.from("backup_registros").select("feito_em,linhas").order("feito_em", { ascending: false }).limit(1));
+    var u = ult && ult[0];
+    $("#sub").innerHTML = '<div class="card"><h2>Backup dos dados</h2>' +
+      '<p class="small muted" style="margin:4px 0 10px">Baixa um arquivo .zip com tudo o que está no sistema: lançamentos do FAD-01, expediente, dados da semana, SVS na Rua, agentes, supervisores, clínicas, quarteirões, EDLs e ovitrampas. ' +
+      "Vem em dois formatos: <b>dados.json</b> (completo, para restaurar) e uma planilha <b>CSV</b> por tabela, que abre no Excel.</p>" +
+      aviso("info", "No plano gratuito do Supabase não existe backup automático. Faça um backup por semana e guarde fora do celular (Google Drive ou computador).") +
+      '<p class="small" style="margin:12px 0">' + (u ? "Último backup: <b>" + esc(new Date(u.feito_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })) + "</b> · " + fmtN(u.linhas) + " registros" : "Nenhum backup feito ainda.") + "</p>" +
+      '<label class="check" style="margin:0 0 14px"><input type="checkbox" id="bkDocs" checked> Incluir os documentos (PDFs e planilha da área protegida, cerca de 13 MB)</label>' +
+      '<button class="btn btn--solid" type="button" id="btnBackup">Baixar backup</button></div>';
+    $("#btnBackup").addEventListener("click", async function () {
+      var btn = this;
+      ocupado(btn, true, "Gerando backup…");
+      try {
+        await carregarScriptUma("js/vendor/fflate.min.js");
+        var F = window.fflate;
+        var b = await rpc("backup_dados");
+        var arquivos = {}, nTab = Object.keys(b.tabelas).length, nDocs = 0, falhas = [];
+        arquivos["dados.json"] = F.strToU8(JSON.stringify(b, null, 2));
+        Object.keys(b.tabelas).forEach(function (t) { arquivos["tabelas/" + t + ".csv"] = F.strToU8(csvDeTabela(b.tabelas[t] || [])); });
+        if ($("#bkDocs").checked) {
+          var lista = await sb.storage.from("documentos").list("", { limit: 1000, sortBy: { column: "name", order: "asc" } });
+          if (lista.error) throw lista.error;
+          for (var i = 0; i < lista.data.length; i++) {
+            var o = lista.data[i];
+            if (!o.id) continue; // pasta
+            var dl = await sb.storage.from("documentos").download(o.name);
+            if (dl.error) { falhas.push(o.name); continue; }
+            arquivos["documentos/" + o.name] = [new Uint8Array(await dl.data.arrayBuffer()), { level: 0 }];
+            nDocs++;
+          }
+        }
+        arquivos["LEIA-ME.txt"] = F.strToU8(
+          "Backup do sistema Complexo Urucânia (CAP 5.3)\r\n" +
+          "Gerado em: " + new Date(b.gerado_em).toLocaleString("pt-BR") + " por " + (S.perfil.nome || "administrador") + "\r\n\r\n" +
+          "dados.json  - todas as tabelas, completo (" + b.linhas + " registros em " + nTab + " tabelas)\r\n" +
+          "tabelas/    - uma planilha CSV por tabela (abre no Excel; separador ponto e vírgula)\r\n" +
+          (nDocs ? "documentos/ - os " + nDocs + " documentos da área protegida\r\n" : "") +
+          "\r\nATENÇÃO: este arquivo tem dados pessoais da equipe e de moradores (LGPD).\r\nGuarde em local seguro e não compartilhe.\r\n");
+        var zip = F.zipSync(arquivos, { level: 6 });
+        var nome = "backup-complexo-urucania-" + carimboAgora() + ".zip";
+        if (urlBackup) URL.revokeObjectURL(urlBackup);
+        urlBackup = URL.createObjectURL(new Blob([zip], { type: "application/zip" }));
+        abrirModal("Backup pronto",
+          "<p><b>" + fmtN(b.linhas) + " registros</b> em " + nTab + " tabelas" + (nDocs ? " + " + nDocs + " documentos" : "") + " · " + tamanhoArquivo(zip.length) + "</p>" +
+          (falhas.length ? aviso("alerta", "Não consegui incluir: " + esc(falhas.join(", ")) + ". Tente de novo mais tarde.") : "") +
+          '<p class="small muted" style="margin-top:6px">Guarde fora do celular (Google Drive ou computador). O arquivo tem dados pessoais da equipe e de moradores: não compartilhe.</p>' +
+          '<div class="pdf-pronto"><a class="btn btn--solid" href="' + urlBackup + '" download="' + esc(nome) + '">Baixar o arquivo .zip</a></div>',
+          [{ txt: "Fechar", acao: function () { subBackup(); } }]);
+      } catch (e) { toast(traduz(e), "erro"); }
+      finally { ocupado(btn, false); }
+    });
   }
 
   /* ---- Agentes ---- */

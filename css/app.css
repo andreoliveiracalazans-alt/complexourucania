@@ -376,3 +376,6 @@ a.sub-tab.is-on{ color:#fff; }
 .ov-card b{ font-size:1.02rem; }
 .local-nome{ display:block; margin-top:4px; font-size:.78rem; line-height:1.25; opacity:.75; }
 .imprimir-trab{ min-width:190px; margin:0; }
+
+/* ---------- CAPTCHA na entrada ---------- */
+.captcha-box{ min-height:65px; margin:4px 0 14px; display:flex; justify-content:center; }
