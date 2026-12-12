@@ -417,14 +417,20 @@
   var ACOES = { RT: "Rotina de tratamento", LI: "Levantamento de índice", PVE: "PVE", OVT: "Ovitrampa (armadilha)", EDL: "EDL" };
   var ACOES_CURTO = { RT: "Rotina", LI: "LI", PVE: "PVE", OVT: "Ovitrampa (armadilha)", EDL: "EDL" };
   var PROCED = { colocacao: "Colocação", retirada: "Retirada" };
-  // quarteirão: 920-2, 920,2, 920/2, 0920.02# → 0920.02 · 0991.00A → 0991 (sem #, sem letra, sem .00)
-  function normQuarteirao(t) {
-    var s0 = String(t == null ? "" : t).trim().toUpperCase().replace(/\s+/g, "");
-    if (!s0) return "";
-    var m = /^0*(\d{1,4})(?:[.,\-\/](\d{1,2}))?[#A-Z]*$/.exec(s0);
-    if (!m) return String(t).trim();
+  // quarteirão: só número e traço (920 ou 920-2)
+  var RE_QUARTEIRAO = /^(\d{1,4})(?:-(\d{1,2}))?$/;
+  function chaveQuarteirao(t) {
+    var m = RE_QUARTEIRAO.exec(String(t == null ? "" : t).trim());
+    if (!m) return "";
     var sub = m[2] ? Number(m[2]) : 0;
-    return ("0000" + Number(m[1])).slice(-4) + (sub ? "." + ("0" + sub).slice(-2) : "");
+    return String(Number(m[1])) + (sub ? "-" + sub : "");
+  }
+  // quarteirão vindo do cadastro das ovitrampas (ex.: "984,01", "443,00 B") no formato número-traço
+  function quarteiraoDoCadastro(t) {
+    var m = /^0*(\d{1,4})(?:[.,\-\/](\d{1,2}))?/.exec(String(t == null ? "" : t).trim());
+    if (!m) return "";
+    var sub = m[2] ? Number(m[2]) : 0;
+    return String(Number(m[1])) + (sub ? "-" + sub : "");
   }
   function normPaleta(t) { var d = String(t == null ? "" : t).replace(/\D/g, ""); return d ? "O" + d : ""; }
   function tituloLanc(l) {
@@ -763,7 +769,7 @@
       txt("territorio", "Território", ' inputmode="numeric" maxlength="20"') +
       txt("ciclo", "Ciclo", ' maxlength="10"') +
       '<label class="campo"><span>Semana (SE)</span><input class="inp inp--num" data-t="semana" type="number" inputmode="numeric" min="1" max="53" value="' + esc(v.semana) + '"></label>' +
-      txt("quarteirao", "Nº do quarteirão", ' maxlength="20" id="f1Quart" placeholder="Ex.: 920-2" autocomplete="off"') +
+      txt("quarteirao", "Nº do quarteirão", ' maxlength="7" id="f1Quart" placeholder="Ex.: 920 ou 920-2" autocomplete="off" pattern="\\d{1,4}(-\\d{1,2})?"') +
       '<label class="campo" id="campoConcl"><span>Concluído</span><select class="sel" data-t="concluido"><option value="">—</option><option value="true"' + (v.concluido === true ? " selected" : "") + '>Sim</option><option value="false"' + (v.concluido === false ? " selected" : "") + ">Não</option></select></label>" +
       "</div></section>";
 
@@ -845,18 +851,19 @@
     $("#fFad1").addEventListener("input", atualizar);
 
     // localidade pelo quarteirão (fora da lista = 0000)
-    function atualizarLocal(normalizar) {
-      var inp = $("#f1Quart"), cod = normQuarteirao(inp.value), qd = cod ? quarts[cod] : null;
+    function atualizarLocal() {
+      var inp = $("#f1Quart"), bruto = inp.value.trim(), cod = chaveQuarteirao(bruto), qd = cod ? quarts[cod] : null;
+      var invalido = bruto !== "" && !cod;
       var loc = qd ? qd.cod_subloc : "0000";
       $("#f1Local").value = loc;
       $("#oLocal").textContent = loc;
-      $("#oLocalNome").textContent = qd ? qd.sublocalidade : cod ? "Quarteirão fora da lista" : "";
+      $("#oLocalNome").textContent = invalido ? "Use só número e traço, ex.: 920-2" : qd ? qd.sublocalidade : cod ? "Quarteirão fora da lista" : "";
+      inp.classList.toggle("inp--erro", invalido);
       if (qd) { var bs = $('#fFad1 [data-t="bairro"]'); if (bs && bs.value !== qd.cod_bairro) bs.value = qd.cod_bairro; }
-      if (normalizar && cod && inp.value !== cod) inp.value = cod;
     }
-    atualizarLocal(false);
-    $("#f1Quart").addEventListener("input", function () { atualizarLocal(false); });
-    $("#f1Quart").addEventListener("blur", function () { atualizarLocal(true); });
+    atualizarLocal();
+    // só aceita número e traço: outro caractere marca o campo e não deixa salvar
+    $("#f1Quart").addEventListener("input", atualizarLocal);
 
     function modalidade() { var h = $('#fFad1 [data-t="acao"]'); return h ? h.value : (v.acao || ""); }
     function aplicarModalidade() {
@@ -898,7 +905,7 @@
         return;
       }
       ovSel = ov;
-      var qcod = normQuarteirao(ov.quadra), qd = quarts[qcod];
+      var qcod = quarteiraoDoCadastro(ov.quadra), qd = quarts[qcod];
       var end = [ov.logradouro, ov.numero && ov.numero !== "0" ? "nº " + ov.numero : "", ov.complemento].filter(Boolean).join(", ");
       box.innerHTML = '<div class="ov-card"><b>Paleta ' + esc(ov.codigo) + "</b>" +
         "<span>Quarteirão " + esc(qcod || "—") + " · Localidade " + (qd ? esc(qd.cod_subloc + " " + qd.sublocalidade) : "0000") + "</span>" +
@@ -910,7 +917,7 @@
         $("#f1Quart").value = qcod || "";
         var f = function (k, val) { var el = $('#fFad1 [data-t="' + k + '"]'); if (el && val && (el.tagName !== "SELECT" || opcaoExiste(el, val))) el.value = val; };
         f("bairro", ov.cod_bairro); f("territorio", ov.territorio); f("estrato", ov.estrato); f("cus", ov.cus);
-        atualizarLocal(true);
+        atualizarLocal();
         if (!$("#ovMorador").value.trim() && ult && ult.morador) $("#ovMorador").value = ult.morador;
       }
     }
@@ -977,9 +984,15 @@
       var qd = ehOvt ? "" : $('#fFad1 [data-d="trat_quantidade"]').value.trim().replace(",", ".");
       if (qd !== "" && (isNaN(Number(qd)) || Number(qd) < 0)) erro = "Quantidade do tratamento inválida.";
       dados.trat_quantidade = qd === "" ? null : Number(qd);
-      // quarteirão na forma padrão e localidade pela lista (fora da lista = 0000)
-      dados.quarteirao = normQuarteirao(dados.quarteirao) || null;
-      dados.localidade = dados.quarteirao && quarts[dados.quarteirao] ? quarts[dados.quarteirao].cod_subloc : "0000";
+      // quarteirão só com número e traço; localidade pela lista (fora da lista = 0000)
+      var qv = (dados.quarteirao || "").trim();
+      if (qv && !RE_QUARTEIRAO.test(qv)) {
+        toast("Quarteirão: use só número e traço, por exemplo 920 ou 920-2.", "erro");
+        $("#f1Quart").focus(); return;
+      }
+      dados.quarteirao = qv || null;
+      var qk = chaveQuarteirao(qv);
+      dados.localidade = qk && quarts[qk] ? quarts[qk].cod_subloc : "0000";
       if (ehOvt) {
         dados.trat_tipo = null; dados.trat_unidade = null; dados.concluido = null;
         dados.paleta = ovSel ? ovSel.codigo : normPaleta($("#ovPaleta").value);
