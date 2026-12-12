@@ -214,6 +214,43 @@
     });
   }
 
+  // Toda exclusão pede que a pessoa digite a palavra "apagar".
+  var PALAVRA_APAGAR = "apagar";
+  function palavraApagar(v) { return String(v || "").trim().toLowerCase() === PALAVRA_APAGAR; }
+  function confirmarApagar(titulo, html, txtOk) {
+    return new Promise(function (resolve) {
+      var ok = false;
+      abrirModal(titulo, "<div>" + html + "</div>" +
+        aviso("alerta", "Esta ação <b>não pode ser desfeita</b>.") +
+        '<label class="campo" style="margin-top:12px"><span>Para confirmar, digite a palavra <b>apagar</b></span>' +
+        '<input class="inp" id="confApagar" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="apagar" maxlength="20"></label>',
+        [{ txt: "Cancelar" }, {
+          txt: txtOk || "Apagar", classe: "btn--perigo", acao: function () {
+            if (!palavraApagar($("#confApagar").value)) { toast("Digite a palavra apagar para confirmar.", "erro"); $("#confApagar").focus(); return false; }
+            ok = true;
+          }
+        }]);
+      var bOk = $("#modalRodape").lastElementChild, campo = $("#confApagar");
+      bOk.disabled = true;
+      campo.addEventListener("input", function () { bOk.disabled = !palavraApagar(campo.value); });
+      campo.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); if (!bOk.disabled) bOk.click(); } });
+      modal.addEventListener("close", function f() { modal.removeEventListener("close", f); resolve(ok); });
+    });
+  }
+
+  /* ---------- aviso ao sair de uma tela com dados não salvos ---------- */
+  var GUARDA = null; // função que diz se há dados não salvos na tela atual
+  function haDadosNaoSalvos() { try { return !!(GUARDA && GUARDA()); } catch (e) { return false; } }
+  function confirmarSaida() {
+    if (!haDadosNaoSalvos()) return Promise.resolve(true);
+    return confirmar("Sair sem salvar?",
+      "<p>Você preencheu dados que <b>ainda não foram salvos</b>.</p><p>Se sair desta tela, <b>tudo o que foi preenchido será perdido</b>.</p>",
+      "Sair e perder os dados", "btn--perigo").then(function (ok) { if (ok) GUARDA = null; return ok; });
+  }
+  window.addEventListener("beforeunload", function (ev) {
+    if (haDadosNaoSalvos()) { ev.preventDefault(); ev.returnValue = ""; }
+  });
+
   /* ---------------- Rotas ---------------- */
   function rota() {
     var h = location.hash.replace(/^#\/?/, "");
@@ -252,6 +289,8 @@
 
   async function render() {
     if (!S.perfil) return;
+    GUARDA = null;
+    hashAtual = location.hash;
     var r = rota();
     var permitidas = [];
     abas().forEach(function (a) { permitidas.push(a.id); (a.outras || []).forEach(function (x) { permitidas.push(x); }); });
@@ -272,7 +311,17 @@
       var t = $("#tentar"); if (t) t.addEventListener("click", render);
     }
   }
-  window.addEventListener("hashchange", render);
+  var hashAtual = location.hash;
+  window.addEventListener("hashchange", async function () {
+    if (haDadosNaoSalvos()) {
+      var destino = location.hash;
+      history.replaceState(null, "", hashAtual || location.pathname + location.search); // fica na tela até a pessoa decidir
+      if (!(await confirmarSaida())) return;
+      if (location.hash === destino) render(); else location.hash = destino;
+      return;
+    }
+    render();
+  });
 
   /* ---------------- Sessão ---------------- */
   async function carregarBase() {
@@ -321,6 +370,7 @@
   }
 
   $("#btnSair").addEventListener("click", async function () {
+    if (!(await confirmarSaida())) return;
     S.perfil = null; S.agente = null;
     await sb.auth.signOut().catch(function () {});
     location.hash = "";
@@ -508,6 +558,9 @@
   // preenchidos uma vez por semana (tabela semana_dados), não mais no lançamento do dia
   var CAMPOS_SEMANA = ["tp_pve", "codigo_pe", "visita_pe", "mes_ovt", "acao_principal", "acao_apoio", "nome_evento", "qt_notificacoes"];
   var EXP_OPCOES = [["1", "1,0"], ["0.5", "0,5"], ["0", "0,0"]];
+  var MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  // mês da semana = mês da quinta-feira (a semana epidemiológica fica no mês que tem a maior parte dela)
+  function mesDaSemana(seg) { return MESES[D.soma(D.segunda(seg), 3).getMonth()]; }
   function fmtExp(v) { return v == null || v === "" ? "—" : Number(v).toFixed(1).replace(".", ","); }
 
   /* ---------- expediente do dia (programado / trabalhado / outros) ---------- */
@@ -518,7 +571,43 @@
         EXP_OPCOES.map(function (op) { return '<option value="' + op[0] + '"' + (atual === op[0] ? " selected" : "") + ">" + op[1] + "</option>"; }).join("") + "</select></label>";
     }
     return '<div class="grade-campos grade-exp">' + s("programado", "Programado") + s("trabalhado", "Trabalhado") + s("outros", "Outros") +
-      '<div class="campo"><span>Total (= Outros)</span><output class="auto" data-exp-total>' + fmtExp(e && e.outros) + "</output></div></div>";
+      '<div class="campo"><span>Total (= Outros)</span><output class="auto" data-exp-total>' + fmtExp(e && e.outros) + "</output></div></div>" +
+      '<div class="exp-aviso" data-exp-aviso aria-live="polite"></div>';
+  }
+  // Regra: Programado = Trabalhado + Outros. Programado 0,0 → Trabalhado e Outros 0,0.
+  function checarExpediente(e) {
+    if (e.programado === 0 && (num(e.trabalhado) !== 0 || num(e.outros) !== 0)) return "Com Programado 0,0, Trabalhado e Outros precisam ficar 0,0.";
+    if (!e.completo) return null;
+    if (Math.round((e.trabalhado + e.outros) * 10) !== Math.round(e.programado * 10)) {
+      return "Trabalhado + Outros (" + fmtExp(e.trabalhado + e.outros) + ") precisa ser igual ao Programado (" + fmtExp(e.programado) + ").";
+    }
+    return null;
+  }
+  function atualizarExpediente(raiz, origem) {
+    var sel = function (k) { return raiz.querySelector('[data-exp="' + k + '"]'); };
+    var p = sel("programado"), t = sel("trabalhado"), o = sel("outros");
+    if (!p || !t || !o) return;
+    var zero = p.value === "0";
+    if (origem === "programado" && !zero && t.disabled) { t.value = ""; o.value = ""; } // saiu do 0,0: escolhe de novo
+    if (zero) { t.value = "0"; o.value = "0"; }
+    t.disabled = zero; o.disabled = zero;
+    // completa o campo que falta quando der para calcular
+    if (origem && !zero && p.value !== "") {
+      var P = Number(p.value), valido = function (r) { return r === 0 || r === 0.5 || r === 1; };
+      if (t.value !== "" && o.value === "" && valido(P - Number(t.value))) o.value = String(P - Number(t.value));
+      else if (o.value !== "" && t.value === "" && valido(P - Number(o.value))) t.value = String(P - Number(o.value));
+    }
+    var e = lerExpediente(raiz), msg = checarExpediente(e);
+    var out = raiz.querySelector("[data-exp-total]");
+    if (out) out.textContent = fmtExp(o.value === "" ? null : o.value);
+    [t, o].forEach(function (el) { el.classList.toggle("sel--erro", !!msg); });
+    var av = raiz.querySelector("[data-exp-aviso]");
+    if (!av) return;
+    if (msg) av.innerHTML = aviso("alerta", "<b>Confira o expediente.</b> " + esc(msg));
+    else if (zero) av.innerHTML = '<p class="small muted">Programado 0,0: Trabalhado e Outros ficam 0,0 e não podem ser alterados.</p>';
+    else if (e.completo) av.innerHTML = '<p class="small exp-ok">' + ICO.ok + " Trabalhado + Outros = Programado (" + fmtExp(e.programado) + ").</p>";
+    else if (p.value !== "") av.innerHTML = '<p class="small muted">Trabalhado + Outros precisa somar ' + fmtExp(p.value) + ".</p>";
+    else av.innerHTML = "";
   }
   function lerExpediente(raiz) {
     var o = { completo: true, vazio: true };
@@ -531,11 +620,9 @@
   }
   function ligarExpediente(raiz) {
     raiz.addEventListener("change", function (ev) {
-      if (ev.target.dataset && ev.target.dataset.exp === "outros") {
-        var out = raiz.querySelector("[data-exp-total]");
-        if (out) out.textContent = fmtExp(ev.target.value === "" ? null : ev.target.value);
-      }
+      if (ev.target.dataset && ev.target.dataset.exp) atualizarExpediente(raiz, ev.target.dataset.exp);
     });
+    atualizarExpediente(raiz);
   }
   function textoExpediente(e) {
     return "Programado " + fmtExp(e.programado) + " · Trabalhado " + fmtExp(e.trabalhado) + " · Outros " + fmtExp(e.outros) + " · Total " + fmtExp(e.outros);
@@ -567,7 +654,8 @@
           : '<span class="small muted">Preencha só no primeiro lançamento da semana. Fica gravado e vale para todos os dias.</span>') + "</summary>" +
       '<div class="semana-dados__corpo"><h3 class="sub" style="margin-top:0">PVE / Ovitrampa</h3><div class="grade-campos">' +
       t("tp_pve", "TP de PVE", ' maxlength="30"') + t("codigo_pe", "Código (PE/PC/OVT)", ' maxlength="30"') +
-      t("visita_pe", "Visita (PE/PC)", ' maxlength="30"') + t("mes_ovt", "Mês (OVT, SESPAR)", ' maxlength="20"') +
+      t("visita_pe", "Visita (PE/PC)", ' maxlength="30"') +
+      '<label class="campo"><span>Mês (OVT, SESPAR)</span><input class="inp inp--fixo" value="' + esc(mesDaSemana(seg)) + '" readonly tabindex="-1" aria-readonly="true" title="Automático: mês da semana. Não pode ser alterado."><small class="muted">Automático (mês da semana)</small></label>' +
       '</div><h3 class="sub">Tipo de ação</h3><div class="grade-campos">' +
       t("acao_principal", "Principal", ' maxlength="80"') + t("acao_apoio", "Apoio", ' maxlength="80"') +
       '<label class="campo campo--largo"><span>Nome (evento / prédio)</span><input class="inp" data-s="nome_evento" maxlength="120" value="' + esc(v.nome_evento || "") + '"></label>' +
@@ -712,8 +800,8 @@
     $$("[data-del]").forEach(function (b) {
       b.addEventListener("click", async function () {
         var l = lista.find(function (x) { return x.id === b.dataset.del; });
-        if (!(await confirmar("Excluir lançamento?", "<p>O FAD-01 <b>" + esc(tituloLanc(l)) +
-          "</b> de " + D.dma(l.data) + " será apagado, e o FAD-07 da semana será recalculado.</p>", "Excluir", "btn--perigo"))) return;
+        if (!(await confirmarApagar("Excluir lançamento?", "<p>O FAD-01 <b>" + esc(tituloLanc(l)) +
+          "</b> de " + D.dma(l.data) + " será apagado, e o FAD-07 da semana será recalculado.</p><p>Todos os dados deste lançamento serão perdidos.</p>", "Excluir"))) return;
         try { await rpc("fad1_excluir", { p_id: l.id }); toast("Lançamento excluído.", "ok"); render(); }
         catch (e) { toast(traduz(e), "erro"); }
       });
@@ -723,11 +811,13 @@
     var be = $("#btnExp");
     if (be) be.addEventListener("click", function () {
       abrirModal("Expediente · " + D.DIAS_CURTOS[dia.getDay()] + " " + D.dma(dia),
-        '<p class="small muted">Informe 1,0 (dia inteiro), 0,5 (meio expediente) ou 0,0. O total é igual a Outros. Sai no FAD-07 e no PEBA.</p><div id="mExp">' + camposExpediente(exped) + "</div>",
+        '<p class="small muted">Informe 1,0 (dia inteiro), 0,5 (meio expediente) ou 0,0. <b>Programado = Trabalhado + Outros.</b> Com Programado 0,0, os outros ficam 0,0. O total é igual a Outros. Sai no FAD-07 e no PEBA.</p><div id="mExp">' + camposExpediente(exped) + "</div>",
         [{ txt: "Cancelar" }, {
           txt: "Salvar", classe: "btn--solid", ocupado: "Salvando…", acao: async function () {
             var e = lerExpediente($("#mExp"));
             if (!e.completo) { toast("Escolha programado, trabalhado e outros.", "erro"); return false; }
+            var mErro = checarExpediente(e);
+            if (mErro) { toast(mErro, "erro"); return false; }
             await salvarExpediente(agId, D.iso(dia), e);
             toast("Expediente salvo.", "ok"); render();
           }
@@ -824,12 +914,14 @@
       '<label class="campo" id="campoConcl"><span>Concluído</span><select class="sel" data-t="concluido"><option value="">—</option><option value="true"' + (v.concluido === true ? " selected" : "") + '>Sim</option><option value="false"' + (v.concluido === false ? " selected" : "") + ">Não</option></select></label>" +
       "</div></section>";
 
-    html += '<section class="card" id="secExp"><h2>Expediente do dia</h2><p class="small muted" style="margin:-4px 0 10px">1,0 = dia inteiro · 0,5 = meio expediente · 0,0 = não. Vale para o dia todo, mesmo com vários lançamentos.</p>' +
+    html += '<section class="card" id="secExp"><h2>Expediente do dia</h2><p class="small muted" style="margin:-4px 0 10px">1,0 = dia inteiro · 0,5 = meio expediente · 0,0 = não. <b>Programado = Trabalhado + Outros</b>; com Programado 0,0, os outros ficam 0,0. Vale para o dia todo, mesmo com vários lançamentos.</p>' +
       '<div id="secExpCampos">' + camposExpediente(expDia) + "</div></section>";
     html += '<div id="secSemana">' + htmlSemanaDados(semDados, semIni) + "</div>";
 
     html += '<section class="card" id="secOvt"' + (v.acao === "OVT" ? "" : " hidden") + '><h2>Ovitrampa (armadilha)</h2>' +
-      '<div class="grade-campos"><label class="campo"><span>Nº da paleta</span><input class="inp" id="ovPaleta" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Ex.: 53180" value="' + esc(v.paleta || "") + '"></label></div>' +
+      '<div class="grade-campos"><label class="campo"><span>Mês (SESPAR)</span><input class="inp inp--fixo" id="ovMes" value="' + esc(mesDaSemana(dataIni)) + '" readonly tabindex="-1" aria-readonly="true" title="Automático: mês da semana. Não pode ser alterado."></label>' +
+      '<label class="campo"><span>Nº da paleta</span><input class="inp" id="ovPaleta" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Ex.: 53180" value="' + esc(v.paleta || "") + '"></label></div>' +
+      '<p class="small muted" style="margin:-4px 0 8px">O mês é automático: é o mês da semana do lançamento.</p>' +
       '<div id="ovDados" aria-live="polite"></div>' +
       '<div class="grade-campos"><label class="campo campo--largo"><span>Nome do morador</span><input class="inp" id="ovMorador" maxlength="120" autocomplete="off" value="' + esc(v.morador || "") + '"></label></div>' +
       '<div class="campo" style="margin-top:12px"><span>Procedimento</span><div class="checks checks--2">' + Object.keys(PROCED).map(function (k) {
@@ -975,15 +1067,23 @@
     $("#ovPaleta").addEventListener("input", function () { clearTimeout(ovTimer); ovTimer = setTimeout(function () { buscarPaleta(true); }, 350); });
     $("#ovPaleta").addEventListener("blur", function () { var c = normPaleta(this.value); if (c) this.value = c; });
     if (v.paleta) buscarPaleta(false);
+    var sujo = false;
     ["input", "change"].forEach(function (tipo) {
       $("#fFad1").addEventListener(tipo, function (ev) {
         if (ev.target.closest("#secSemana")) semMudou = true;
         if (ev.target.closest("#secExp")) expMudou = true;
+        if (ev.isTrusted) sujo = true;
       });
     });
+    $("#fFad1").addEventListener("click", function (ev) { if (ev.isTrusted && ev.target.closest("[data-mod]")) sujo = true; });
+    GUARDA = function () { return sujo && !!document.getElementById("fFad1"); };
     ligarExpediente($("#secExp"));
     var seManual = !!(reg && reg.semana != null && reg.semana !== D.se(D.parse(reg.data)).se);
     $('#fFad1 [data-t="semana"]').addEventListener("input", function () { seManual = true; });
+    function atualizarMesOvt() {
+      var d = $("#f1Data").value, el = $("#ovMes");
+      if (el && d) el.value = mesDaSemana(D.parse(d));
+    }
     $("#f1Data").addEventListener("change", async function () {
       if (!this.value) return;
       var nd = D.parse(this.value), dIso = this.value;
@@ -997,12 +1097,18 @@
       try { expDia = await carregarExpediente(ag.id, dIso); } catch (e3) { expDia = null; }
       expMudou = false;
       $("#secExpCampos").innerHTML = camposExpediente(expDia);
+      atualizarExpediente($("#secExp"));
+      atualizarMesOvt();
       if (!seManual) $('#fFad1 [data-t="semana"]').value = D.se(nd).se;
       var h1 = $(".pg-head h1");
       if (h1) h1.textContent = (reg ? "Editar lançamento" : "Novo lançamento") + " · " + D.DIAS_CURTOS[nd.getDay()] + " " + D.dma(nd);
       this.classList.toggle("inp--erro", tipoLanc === "svs" && nd.getDay() !== 4);
     });
-    var voltar = function () { ir(o.cfg.rota, { data: D.iso(dia), agente: ag.id }); };
+    var voltar = async function () {
+      if (!(await confirmarSaida())) return;
+      GUARDA = null;
+      ir(o.cfg.rota, { data: D.iso(dia), agente: ag.id });
+    };
     $("#btnVoltar").addEventListener("click", voltar);
 
     $("#fFad1").addEventListener("submit", async function (e) {
@@ -1072,6 +1178,12 @@
         if (faltando) faltando.focus();
         return;
       }
+      var msgExp = checarExpediente(exp);
+      if (msgExp) {
+        toast(msgExp, "erro");
+        $("#secExp").scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
       var sem = lerSemanaDados($("#secSemana"));
       var c = calcFad1(dados);
       if (c.sem_acao < 0) {
@@ -1084,6 +1196,7 @@
           await rpc("semana_dados_salvar", { p_agente: ag.id, p_data: dataForm, p_dados: sem });
         }
         await rpc("fad1_salvar", { p_dados: dados });
+        sujo = false; GUARDA = null;
         toast((esp ? tipo.nome + " salvo" : "FAD-01 salvo") + (dataForm !== D.iso(dia) ? " em " + D.dma(dataForm) + "." : "."), "ok");
         ir(o.cfg.rota, { data: dataForm, agente: ag.id });
       } catch (err) { toast(traduz(err), "erro"); ocupado(btn, false); }
@@ -1507,7 +1620,7 @@
         acoes: acoes,
         quarteirao: quarts.length <= 3 ? quarts.join(", ") : quarts.length + " quarteirões",
         concluido: concluido,
-        tpPve: juntar("tp_pve"), codigo: unicos(cabs.map(function (c) { return c.codigo_pe; }).concat(regs.map(function (r) { return r.paleta; }))).join(", "), visita: juntar("visita_pe"), mes: juntar("mes_ovt"), qtNotif: qtNotif ? String(qtNotif) : "",
+        tpPve: juntar("tp_pve"), codigo: unicos(cabs.map(function (c) { return c.codigo_pe; }).concat(regs.map(function (r) { return r.paleta; }))).join(", "), visita: juntar("visita_pe"), mes: juntar("mes_ovt") || (regs.some(function (r) { return r.acao === "OVT"; }) ? mesDaSemana(seg) : ""), qtNotif: qtNotif ? String(qtNotif) : "",
         tpAcao: unicos(princ.concat(apoio)).join(", "), principal: princ.length > 0, apoio: apoio.length > 0,
         nomeEvento: juntar("nome_evento") || (o.trabalho === "svs" ? "SVS na Rua" : ""),
         amostras: (function () { var n = regs.filter(function (r) { return r.acao === "OVT" && r.procedimento === "retirada"; }).length; return n ? String(n) : ""; })(),
@@ -1978,7 +2091,7 @@
       '<label class="campo"><span>Clínica</span><select class="sel" id="eCl">' + cls.map(function (c) { return '<option value="' + c.id + '"' + (a && a.clinica_id === c.id ? " selected" : "") + ">" + esc(c.nome) + "</option>"; }).join("") + "</select></label>" +
       '<label class="check"><input type="checkbox" id="eAtivo"' + (!a || a.ativo ? " checked" : "") + "> Agente ativo (aparece no consolidado)</label>" +
       (a && a.user_id ? '<p class="small muted">A matrícula não pode ser alterada porque é usada no login.</p>' : ""),
-      [{ txt: "Cancelar" }, {
+      (a && podeApagarAgente(a) ? [{ txt: "Apagar cadastro", classe: "btn--perigo btn--esq", acao: async function () { await apagarAgente(a); return false; } }] : []).concat([{ txt: "Cancelar" }, {
         txt: "Salvar", classe: "btn--solid", acao: async function () {
           var dados = { nome: $("#eNome").value.trim(), territorio: $("#eTerr").value.trim() || null, clinica_id: $("#eCl").value, ativo: $("#eAtivo").checked };
           if (!a || !a.user_id) { dados.matricula = $("#eMat").value.trim(); dados.matricula_exibicao = $("#eMat").value.trim().replace(/^10\s*\//, ""); }
@@ -1989,7 +2102,22 @@
           toast("Agente salvo.", "ok");
           render();
         }
-      }]);
+      }]));
+  }
+  function podeApagarAgente(a) { return isAdmin() || (S.perfil.papel === "supervisor" && S.gestao.indexOf(a.clinica_id) >= 0); }
+  async function apagarAgente(a) {
+    var ok = await confirmarApagar("Apagar cadastro do agente?",
+      "<p>O cadastro de <b>" + esc(a.nome) + "</b> (Mat. " + esc(a.matricula_exibicao || a.matricula) + ") será apagado.</p>" +
+      "<p><b>Tudo será perdido:</b> todos os lançamentos dele no FAD-01, no SVS na Rua e nas ações especiais, os FAD-07 semanais, os dados da semana e o expediente" +
+      (a.user_id ? ", e também o login de agente dele (ele não consegue mais entrar)" : "") + ".</p>" +
+      "<p class='small muted'>Se a ideia é só tirar o agente do consolidado, cancele e desmarque <b>“Agente ativo”</b> no Editar: assim os dados continuam guardados.</p>",
+      "Apagar cadastro");
+    if (!ok) return;
+    try {
+      var r = await fnAdmin({ acao: "apagar_agente", agente_id: a.id, confirmacao: PALAVRA_APAGAR });
+      toast("Cadastro de " + a.nome + " apagado" + (r && r.lancamentos ? " (" + r.lancamentos + " lançamento(s))" : "") + ".", "ok");
+    } catch (e) { toast(traduz(e), "erro"); }
+    render();
   }
 
   function campoSenha(id) {
@@ -2099,7 +2227,7 @@
       ["supervisor", "admin", "agente"].map(function (pp) { return '<option value="' + pp + '"' + (u.papel === pp ? " selected" : "") + ">" + PAPEIS[pp] + "</option>"; }).join("") + "</select></label>" +
       checksClinicas(marcadas) +
       '<p class="small muted">As clínicas só valem para supervisores. O administrador vê todas.</p>',
-      [{ txt: "Cancelar" }, {
+      (isAdmin() && u.id !== S.perfil.id && u.papel !== "agente" ? [{ txt: "Apagar cadastro", classe: "btn--perigo btn--esq", acao: async function () { await apagarUsuario(u); return false; } }] : []).concat([{ txt: "Cancelar" }, {
         txt: "Salvar", classe: "btn--solid", acao: async function () {
           var cl = $$("#modalCorpo input[name=cl]:checked").map(function (x) { return x.value; });
           var body = { acao: "atualizar", user_id: u.id, nome: $("#uNome").value.trim(), clinicas: cl };
@@ -2109,7 +2237,20 @@
           toast("Usuário atualizado.", "ok");
           render();
         }
-      }]);
+      }]));
+  }
+  async function apagarUsuario(u) {
+    var ok = await confirmarApagar("Apagar cadastro de " + PAPEIS[u.papel].toLowerCase() + "?",
+      "<p>O cadastro de <b>" + esc(u.nome) + "</b> (" + esc(PAPEIS[u.papel]) + " · Mat. " + esc(u.matricula) + ") será apagado.</p>" +
+      "<p><b>Tudo será perdido:</b> o login, o acesso ao sistema e as clínicas vinculadas. Ele não consegue mais entrar.</p>" +
+      "<p class='small muted'>Os lançamentos que ele fez ou conferiu continuam no sistema. Se ele também tiver cadastro de agente, esse cadastro continua, só que sem login. Para apenas bloquear o acesso, cancele e use <b>Desativar</b>.</p>",
+      "Apagar cadastro");
+    if (!ok) return;
+    try {
+      await fnAdmin({ acao: "apagar_usuario", user_id: u.id, confirmacao: PALAVRA_APAGAR });
+      toast("Cadastro de " + u.nome + " apagado.", "ok");
+    } catch (e) { toast(traduz(e), "erro"); }
+    render();
   }
 
   /* ---- Clínicas (admin) ---- */

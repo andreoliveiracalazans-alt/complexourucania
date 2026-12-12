@@ -379,3 +379,17 @@ a.sub-tab.is-on{ color:#fff; }
 
 /* ---------- CAPTCHA na entrada ---------- */
 .captcha-box{ min-height:65px; margin:4px 0 14px; display:flex; justify-content:center; }
+
+/* expediente: Programado = Trabalhado + Outros */
+.exp-aviso{ margin-top:8px; }
+.exp-aviso:empty{ display:none; }
+.exp-aviso .aviso{ margin:0; }
+.exp-ok{ color:#0E7A4F; display:flex; align-items:center; gap:6px; margin:0; }
+.exp-ok svg{ width:16px; height:16px; flex:none; }
+.sel.sel--erro{ border-color:#B42318; box-shadow:0 0 0 3px rgba(180,35,24,.12); }
+.sel:disabled{ opacity:.6; cursor:not-allowed; background-color:#F2F1EC; }
+/* campo automático que não pode ser alterado (mês da ovitrampa) */
+.inp.inp--fixo{ background:#F2F1EC; color:var(--muted); cursor:not-allowed; }
+.inp.inp--fixo:focus{ border-color:var(--line); box-shadow:none; }
+/* botão de apagar fica do lado esquerdo do rodapé do modal */
+.modal__rodape .btn--esq{ margin-right:auto; }
