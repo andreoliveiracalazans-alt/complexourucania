@@ -205,7 +205,7 @@
     if (c.concluido === true) marca("concSim"); else if (c.concluido === false) marca("concNao");
     cel("tpPve", c.tpPve, 8.5); cel("codigo", c.codigo, 8.5); cel("visita", c.visita, 8.5); cel("mes", c.mes, 8.5);
     cel("tpAcao", c.tpAcao, 8.5); if (c.principal) cel("principal", "X", 10, fb); if (c.apoio) cel("apoio", "X", 10, fb);
-    cel("nomeEvento", c.nomeEvento, 8.5); cel("qtNotif", c.qtNotif || "");
+    cel("nomeEvento", c.nomeEvento, 8.5); cel("amostras", c.amostras || "", 9.5, fb); cel("qtNotif", c.qtNotif || "");
 
     cel("R", n(t.res_residencia || 0)); cel("C", n(t.res_comercio || 0)); cel("TB", n(t.res_tb || 0)); cel("O", n(t.res_outros || 0));
     cel("resTotal", n(t.res_total || 0), 9.5, fb); cel("inspecionados", n(t.res_total || 0), 9.5, fb);

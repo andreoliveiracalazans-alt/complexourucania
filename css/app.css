@@ -365,3 +365,14 @@ a.sub-tab{ text-decoration:none; color:inherit; }
 a.sub-tab.is-on{ color:#fff; }
 .badge--edl{ color:#0B4F6C; background:rgba(14,116,144,.1); border-color:rgba(14,116,144,.3); }
 .badge--pve{ color:#4A2A7A; background:rgba(109,40,217,.09); border-color:rgba(109,40,217,.28); }
+
+/* ---------- modalidade do lançamento e ovitrampa ---------- */
+.mods{ display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:8px; }
+.mod{ padding:13px 12px; border:1.5px solid var(--line); border-radius:14px; background:#fff; font:inherit; font-weight:700; font-size:.95rem; color:inherit; cursor:pointer; text-align:center; transition:border-color .15s, background .15s; }
+.mod:hover{ border-color:var(--carimbo); }
+.mod.is-on{ border-color:var(--carimbo); background:var(--carimbo); color:#fff; }
+.checks--2{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+.ov-card{ display:flex; flex-direction:column; gap:3px; margin:10px 0 4px; padding:12px 14px; border:1px dashed var(--carimbo); border-radius:12px; background:rgba(0,0,0,.02); }
+.ov-card b{ font-size:1.02rem; }
+.local-nome{ display:block; margin-top:4px; font-size:.78rem; line-height:1.25; opacity:.75; }
+.imprimir-trab{ min-width:190px; margin:0; }
