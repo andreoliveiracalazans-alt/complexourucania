@@ -1634,9 +1634,12 @@
     var est = col("estrato"); if (!est.length && cl && cl.estrato) est = [cl.estrato];
     var quarts = col("quarteirao");
     var princ = unicos(cabs.map(function (c) { return c.acao_principal; })), apoio = unicos(cabs.map(function (c) { return c.acao_apoio; }));
+    // FAD-07 semanal sai sempre como Rotina de tratamento, mesmo com produção de SVS, ovitrampa, PVE etc. (a produção entra na soma);
+    // nos FAD-07 de cada trabalho, marca o tipo do trabalho.
+    var semanal = !o.trabalho || o.trabalho === "semana";
     var acoes = {};
-    if (!o.trabalho || o.trabalho === "semana") cabs.forEach(function (c) { (c.acoes || []).forEach(function (a) { acoes[a] = true; }); });
-    regs.forEach(function (r) { if (r.acao) acoes[r.acao] = true; });
+    if (semanal) acoes.RT = true;
+    else regs.forEach(function (r) { if (r.acao) acoes[r.acao] = true; });
     var qtNotif = cabs.reduce(function (a, c) { return a + (c.qt || 0); }, 0);
     var semanas = col("semana");
     var mat = ag ? (ag.matricula_exibicao || ag.matricula || "") : "";
@@ -1655,7 +1658,7 @@
         acoes: acoes,
         quarteirao: quarts.length <= 3 ? quarts.join(", ") : quarts.length + " quarteirões",
         concluido: concluido,
-        tpPve: juntar("tp_pve"), codigo: unicos(cabs.map(function (c) { return c.codigo_pe; }).concat(regs.map(function (r) { return r.paleta; }))).join(", "), visita: juntar("visita_pe"), mes: juntar("mes_ovt") || (regs.some(function (r) { return r.acao === "OVT"; }) ? mesDaSemana(seg) : ""), qtNotif: qtNotif ? String(qtNotif) : "",
+        tpPve: juntar("tp_pve"), codigo: unicos(cabs.map(function (c) { return c.codigo_pe; }).concat(semanal ? [] : regs.map(function (r) { return r.paleta; }))).join(", "), visita: juntar("visita_pe"), mes: juntar("mes_ovt") || (!semanal && regs.some(function (r) { return r.acao === "OVT"; }) ? mesDaSemana(seg) : ""), qtNotif: qtNotif ? String(qtNotif) : "",
         tpAcao: unicos(princ.concat(apoio)).join(", "), principal: princ.length > 0, apoio: apoio.length > 0,
         nomeEvento: juntar("nome_evento") || (o.trabalho === "svs" ? "SVS na Rua" : ""),
         amostras: (function () { var n = regs.filter(function (r) { return r.acao === "OVT" && r.procedimento === "retirada"; }).length; return n ? String(n) : ""; })(),
