@@ -1631,12 +1631,25 @@
       larvicidas: larvicidas,
       dias: dias,
       quartConclTotal: nConc ? (nConc === 1 ? "1 quarteirão" : nConc + " quarteirões") : "",
+      // data no rodapé do FAD-07: nos trabalhos (SVS, PVE, ovitrampa) é a data da ação; no semanal fica em branco
+      dataAcao: o.trabalho && o.trabalho !== "semana" ? datasDaAcao(regs) : "",
       responsavel: ag
         ? { nome: String(ag.nome || "").toUpperCase(), matricula: mat, funcao: "agente" }
         : { nome: String(S.perfil.nome || "").toUpperCase(), matricula: S.perfil.matricula_exibicao || S.perfil.matricula || "", funcao: isGestor() ? "supervisor" : "agente" }
     };
   }
 
+  // "10/12/2026" · "09 e 11/12/2026" · "28/11 e 02/12/2026"
+  function datasDaAcao(regs) {
+    var ds = unicos(regs.map(function (r) { return r.data; }).filter(Boolean)).sort();
+    if (!ds.length) return "";
+    if (ds.length === 1) return D.dma(ds[0]);
+    var mesmoMes = ds.every(function (d) { return d.slice(0, 7) === ds[0].slice(0, 7); });
+    var mesmoAno = ds.every(function (d) { return d.slice(0, 4) === ds[0].slice(0, 4); });
+    var partes = ds.map(function (d) { return mesmoMes ? d.slice(8, 10) : d.slice(8, 10) + "/" + d.slice(5, 7) + (mesmoAno ? "" : "/" + d.slice(0, 4)); });
+    var txt = partes.length === 2 ? partes.join(" e ") : partes.slice(0, -1).join(", ") + " e " + partes[partes.length - 1];
+    return txt + (mesmoMes ? ds[0].slice(4, 7).replace("-", "/") + "/" + ds[0].slice(0, 4) : mesmoAno ? "/" + ds[0].slice(0, 4) : "");
+  }
   // relatórios: semana inteira (FAD-07 semanal) ou só um tipo de trabalho
   var TRABALHOS = {
     semana: { nome: "Semana inteira", arq: "", f: null },
