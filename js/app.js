@@ -518,6 +518,20 @@
   var ACOES = { RT: "Rotina de tratamento", LI: "Levantamento de índice", PVE: "PVE", OVT: "Ovitrampa (armadilha)", EDL: "EDL" };
   var ACOES_CURTO = { RT: "Rotina", LI: "LI", PVE: "PVE", OVT: "Ovitrampa (armadilha)", EDL: "EDL" };
   var PROCED = { colocacao: "Colocação", retirada: "Retirada" };
+  // legenda do Monitoramento por Ovitrampa
+  var OVT_STATUS = { 1: "Instalada no local cadastrado", 2: "Instalada no imóvel ao lado", 3: "Não instalada" };
+  var OVT_PROB_COL = { 1: "Não instalada devido a área de risco", 2: "Imóvel fechado ou recusado (no cadastrado e nos imóveis ao lado)", 10: "Outros (justificar no verso)" };
+  var OVT_PROB_RET = { 3: "Ovitrampa e/ou paleta desaparecida", 4: "Intervalo entre colocação e retirada MENOR que 7 dias",
+    5: "Intervalo entre colocação e retirada MAIOR que 7 dias", 6: "Ovitrampa ou paleta quebrada", 7: "Ovitrampa ou paleta movida",
+    8: "Ovitrampa seca/virada", 9: "Sem acesso ao imóvel (retornar outro dia)" };
+  var OVT_TIPO = { Res: "Residência", Com: "Comércio", TB: "Terreno baldio", Out: "Outros" };
+  var OVT_TIPO_CAMPO = { Res: "res_residencia", Com: "res_comercio", TB: "res_tb", Out: "res_outros" };
+  function opcoesCodigo(mapa, atual, vazio) {
+    return '<option value="">' + (vazio || "Escolha…") + "</option>" + Object.keys(mapa).map(function (k) {
+      return '<option value="' + k + '"' + (String(atual == null ? "" : atual) === k ? " selected" : "") + ">" + esc(k + " · " + mapa[k]) + "</option>";
+    }).join("");
+  }
+  function diasEntre(a, b) { return Math.round((D.parse(b) - D.parse(a)) / 864e5); }
   // quarteirão: só número e traço (920 ou 920-2)
   var RE_QUARTEIRAO = /^(\d{1,4})(?:-(\d{1,2}))?$/;
   function chaveQuarteirao(t) {
@@ -853,10 +867,11 @@
           var trab = $("#selTrab") ? $("#selTrab").value : "semana";
           var ds = filtrarTrabalho(await dadosSemana({ agente: agId }, seg), trab);
           if (!ds.regs.length && !ds.exp.length) { toast(trab === "semana" ? "Nada lançado nesta semana para imprimir." : "Nenhum lançamento de " + TRABALHOS[trab].nome + " nesta semana.", "erro"); return; }
-          var porOvt = trab === "OVT" && b.dataset.form === "resumo";
-          var fls = porOvt ? folhasOvitrampa(ds.regs, seg, { ag: ag, cl: cl })
-            : [montarFolha(ds.regs, seg, { ag: ag, cl: cl, sd: ds.sd, exp: ds.exp, trabalho: trab })];
-          await baixarFormulario(b.dataset.form, fls, nomeArquivo(b.dataset.form, seg, ag.nome, trab), trab);
+          if (trab === "OVT" && b.dataset.form === "resumo") {
+            await baixarOvitrampa(await pacoteOvitrampa(ds.regs, seg, { ag: ag, cl: cl }), nomeArquivo("ovitrampa", seg, ag.nome, trab));
+            return;
+          }
+          await baixarFormulario(b.dataset.form, [montarFolha(ds.regs, seg, { ag: ag, cl: cl, sd: ds.sd, exp: ds.exp, trabalho: trab })], nomeArquivo(b.dataset.form, seg, ag.nome, trab), trab);
         } catch (e) { toast(traduz(e), "erro"); }
         finally { ocupado(b, false); }
       });
@@ -868,7 +883,14 @@
     var linha = function (a, b) { return "<div><dt>" + esc(a) + "</dt><dd>" + (b === "" || b == null ? "—" : esc(b)) + "</dd></div>"; };
     abrirModal("FAD-01 · " + D.dma(l.data),
       '<dl class="ficha-ag">' + linha("Modalidade", ACOES[l.acao] || "") +
-      (l.acao === "OVT" ? linha("Paleta", l.paleta) + linha("Morador", l.morador) + linha("Procedimento", PROCED[l.procedimento] || "") : "") +
+      (l.acao === "OVT" ? linha("Paleta", l.paleta) + linha("Procedimento", PROCED[l.procedimento] || "") +
+        linha("Data da colocação", l.ovt_colocacao ? D.dma(l.ovt_colocacao) : "") +
+        linha("Status", l.ovt_status ? l.ovt_status + " · " + OVT_STATUS[l.ovt_status] : "") +
+        (l.ovt_probl_colocacao ? linha("Problema na colocação", l.ovt_probl_colocacao + " · " + OVT_PROB_COL[l.ovt_probl_colocacao]) : "") +
+        linha("Nº do imóvel", l.ovt_imovel_num) + linha("Tipo de imóvel", l.ovt_tipo_imovel ? l.ovt_tipo_imovel + " · " + OVT_TIPO[l.ovt_tipo_imovel] : "") +
+        linha("Morador", l.morador) +
+        (l.procedimento === "retirada" ? linha("Data da retirada", l.ovt_retirada ? D.dma(l.ovt_retirada) : "") +
+          linha("Problema na retirada", l.ovt_probl_retirada ? l.ovt_probl_retirada + " · " + OVT_PROB_RET[l.ovt_probl_retirada] : "Nenhum") : "") : "") +
       linha("Quarteirão", l.quarteirao) + linha("Bairro", l.bairro) + linha("Localidade", l.localidade) +
       linha("Imóveis inspecionados", c.res_total) + linha("Imóveis informados", l.imoveis_informados) + linha("Pendência", c.pend_total + " (" + fmtPct(c.pend_pct) + ")") +
       linha("Dep. inspecionados", c.insp_total) + linha("Dep. tratados", c.trat_total) + linha("Eliminados", l.eliminados) + linha("Vedados", l.vedados) + linha("Sem ação", c.sem_acao) + "</dl>",
@@ -948,10 +970,21 @@
       '<label class="campo"><span>Nº da paleta</span><input class="inp" id="ovPaleta" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Ex.: 53180" value="' + esc(v.paleta || "") + '"></label></div>' +
       '<p class="small muted" style="margin:-4px 0 8px">O mês é automático: é o mês da semana do lançamento. Mais abaixo, informe o imóvel (tipo) e, se estava fechado ou recusado, a pendência. O expediente do dia fica 1,0 · 1,0 · 0,0.</p>' +
       '<div id="ovDados" aria-live="polite"></div>' +
-      '<div class="grade-campos"><label class="campo campo--largo"><span>Nome do morador</span><input class="inp" id="ovMorador" maxlength="120" autocomplete="off" value="' + esc(v.morador || "") + '"></label></div>' +
       '<div class="campo" style="margin-top:12px"><span>Procedimento</span><div class="checks checks--2">' + Object.keys(PROCED).map(function (k) {
         return '<label class="check"><input type="radio" name="ovProc" value="' + k + '"' + (v.procedimento === k ? " checked" : "") + "> " + PROCED[k] + "</label>";
-      }).join("") + "</div></div></section>";
+      }).join("") + "</div></div>" +
+      '<h3 class="ov-sub">Colocação</h3><div class="grade-campos">' +
+      '<label class="campo"><span>Data da colocação</span><input class="inp" type="date" id="ovColoc" value="' + esc(v.ovt_colocacao || "") + '"></label>' +
+      '<label class="campo campo--largo"><span>Status</span><select class="sel" id="ovStatus">' + opcoesCodigo(OVT_STATUS, v.ovt_status) + "</select></label>" +
+      '<label class="campo campo--largo" id="ovProbColCampo"' + (String(v.ovt_status) === "3" ? "" : " hidden") + '><span>Problema na colocação</span><select class="sel" id="ovProbCol">' + opcoesCodigo(OVT_PROB_COL, v.ovt_probl_colocacao) + "</select></label>" +
+      '<label class="campo"><span>Nº do imóvel em que foi instalado</span><input class="inp" id="ovImovNum" maxlength="20" autocomplete="off" value="' + esc(v.ovt_imovel_num || "") + '"></label>' +
+      '<label class="campo"><span>Tipo de imóvel</span><select class="sel" id="ovTipo">' + opcoesCodigo(OVT_TIPO, v.ovt_tipo_imovel) + "</select></label>" +
+      '<label class="campo campo--largo"><span>Nome do morador</span><input class="inp" id="ovMorador" maxlength="120" autocomplete="off" value="' + esc(v.morador || "") + '"></label></div>' +
+      '<div id="ovRetBloco"' + (v.procedimento === "retirada" ? "" : " hidden") + '><h3 class="ov-sub">Retirada</h3><div class="grade-campos">' +
+      '<label class="campo"><span>Data da retirada</span><input class="inp" type="date" id="ovRet" value="' + esc(v.ovt_retirada || "") + '"></label>' +
+      '<label class="campo campo--largo"><span>Problema na retirada</span><select class="sel" id="ovProbRet">' + opcoesCodigo(OVT_PROB_RET, v.ovt_probl_retirada, "Nenhum") + "</select></label></div>" +
+      '<p class="small muted" id="ovIntervalo" style="margin:6px 0 0"></p></div>' +
+      '<p class="small muted" style="margin:10px 0 0">O Monitoramento por Ovitrampa sai na impressão do FAD-07 da ovitrampa, só para as retiradas.</p></section>';
 
     html += '<div id="blocoFad1">';
     html += '<section class="card"><h2>Resumo das atividades de campo</h2><div class="grade-campos">' +
@@ -1065,7 +1098,7 @@
       try {
         res = await Promise.all([
           q(sb.from("ovitrampas").select("*").eq("codigo", cod).maybeSingle()),
-          q(sb.from("fad1_lancamentos").select("id,data,morador,procedimento").eq("paleta", cod).order("data", { ascending: false }).limit(2))
+          q(sb.from("fad1_lancamentos").select("id,data,morador,procedimento,ovt_colocacao,ovt_status,ovt_probl_colocacao,ovt_imovel_num,ovt_tipo_imovel").eq("paleta", cod).order("data", { ascending: false }).limit(6))
         ]);
       } catch (e) { if (seq === ovSeq) box.innerHTML = aviso("erro", esc(traduz(e))); return; }
       if (seq !== ovSeq) return;
@@ -1089,8 +1122,58 @@
         f("bairro", ov.cod_bairro); f("territorio", ov.territorio); f("estrato", ov.estrato); f("cus", ov.cus);
         atualizarLocal();
         if (!$("#ovMorador").value.trim() && ult && ult.morador) $("#ovMorador").value = ult.morador;
+        var ehAntes = function (x) { return !$("#f1Data").value || x.data <= $("#f1Data").value; };
+        var col = (res[1] || []).filter(function (x) { return (!reg || x.id !== reg.id) && x.procedimento === "colocacao" && ehAntes(x); })[0];
+        if (col) { // na retirada, repete os dados da colocação
+          if (procOvt() === "retirada" && !ovColocMexeu) { $("#ovColoc").value = col.ovt_colocacao || col.data; ovColocMexeu = true; }
+          if (!$("#ovStatus").value && col.ovt_status) $("#ovStatus").value = String(col.ovt_status);
+          if (!$("#ovProbCol").value && col.ovt_probl_colocacao) $("#ovProbCol").value = String(col.ovt_probl_colocacao);
+          if (!$("#ovImovNum").value.trim() && col.ovt_imovel_num) $("#ovImovNum").value = col.ovt_imovel_num;
+          if (!$("#ovTipo").value && col.ovt_tipo_imovel) { $("#ovTipo").value = col.ovt_tipo_imovel; contarPeloTipo(); }
+        }
+        if (!$("#ovImovNum").value.trim() && ov.numero && ov.numero !== "0") $("#ovImovNum").value = ov.numero;
+        atualizarOvt();
       }
     }
+    // ---- datas e códigos do Monitoramento por Ovitrampa ----
+    var ovColocMexeu = !!(reg && reg.ovt_colocacao), ovRetMexeu = !!(reg && reg.ovt_retirada), ovProbRetMexeu = !!(reg && reg.ovt_probl_retirada);
+    function procOvt() { var pr = $('input[name="ovProc"]:checked'); return pr ? pr.value : ""; }
+    function atualizarOvt() {
+      var ret = procOvt() === "retirada", d = $("#f1Data").value;
+      $("#ovRetBloco").hidden = !ret;
+      $("#ovProbColCampo").hidden = $("#ovStatus").value !== "3";
+      // a data do lançamento é a data da colocação (na colocação) ou da retirada (na retirada), até a pessoa mudar
+      if (!ret && !ovColocMexeu && d) $("#ovColoc").value = d;
+      if (ret && !ovRetMexeu && d) $("#ovRet").value = d;
+      var c = $("#ovColoc").value, r = $("#ovRet").value, txt = "";
+      if (ret && c && r) {
+        var n = diasEntre(c, r);
+        if (n < 0) txt = "A data da retirada está antes da colocação.";
+        else {
+          txt = "Intervalo entre colocação e retirada: " + n + (n === 1 ? " dia" : " dias") + (n < 7 ? " (menor que 7: código 4)" : n > 7 ? " (maior que 7: código 5)" : "") + ".";
+          if (!ovProbRetMexeu) $("#ovProbRet").value = n < 7 ? "4" : n > 7 ? "5" : "";
+        }
+      }
+      $("#ovIntervalo").textContent = txt;
+    }
+    $("#ovColoc").addEventListener("input", function () { ovColocMexeu = true; atualizarOvt(); });
+    $("#ovRet").addEventListener("input", function () { ovRetMexeu = true; atualizarOvt(); });
+    $("#ovProbRet").addEventListener("change", function () { ovProbRetMexeu = true; });
+    $("#ovStatus").addEventListener("change", atualizarOvt);
+    $$('input[name="ovProc"]').forEach(function (el) { el.addEventListener("change", atualizarOvt); });
+    $("#f1Data").addEventListener("change", atualizarOvt);
+    // tipo de imóvel: se nada foi preenchido ainda, conta 1 imóvel desse tipo
+    function contarPeloTipo() {
+      var campo = OVT_TIPO_CAMPO[$("#ovTipo").value];
+      var vazio = ["res_residencia", "res_comercio", "res_tb", "res_outros", "pend_recusado", "pend_fechado", "pend_abandonado", "pend_vazio"]
+        .every(function (k) { var el = $('#fFad1 [data-f="' + k + '"]'); return !el || !num(el.value); });
+      if (campo && vazio && $("#ovStatus").value !== "3") {
+        var el = $('#fFad1 [data-f="' + campo + '"]');
+        if (el) { el.value = "1"; el.dispatchEvent(new Event("input", { bubbles: true })); }
+      }
+    }
+    $("#ovTipo").addEventListener("change", contarPeloTipo);
+    atualizarOvt();
     $("#ovPaleta").addEventListener("input", function () { clearTimeout(ovTimer); ovTimer = setTimeout(function () { buscarPaleta(true); }, 350); });
     $("#ovPaleta").addEventListener("blur", function () { var c = normPaleta(this.value); if (c) this.value = c; });
     if (v.paleta) buscarPaleta(false);
@@ -1189,9 +1272,23 @@
         if (!dados.paleta) { toast("Digite o número da paleta.", "erro"); $("#ovPaleta").focus(); return; }
         if (!dados.morador) { toast("Digite o nome do morador.", "erro"); $("#ovMorador").focus(); return; }
         if (!dados.procedimento) { toast("Escolha o procedimento: colocação ou retirada.", "erro"); return; }
+        var retirada = dados.procedimento === "retirada";
+        dados.ovt_colocacao = $("#ovColoc").value || null;
+        dados.ovt_retirada = retirada ? ($("#ovRet").value || null) : null;
+        dados.ovt_status = $("#ovStatus").value ? Number($("#ovStatus").value) : null;
+        dados.ovt_probl_colocacao = dados.ovt_status === 3 && $("#ovProbCol").value ? Number($("#ovProbCol").value) : null;
+        dados.ovt_imovel_num = $("#ovImovNum").value.trim() || null;
+        dados.ovt_tipo_imovel = $("#ovTipo").value || null;
+        dados.ovt_probl_retirada = retirada && $("#ovProbRet").value ? Number($("#ovProbRet").value) : null;
+        if (!dados.ovt_colocacao) { toast("Informe a data da colocação.", "erro"); $("#ovColoc").focus(); return; }
+        if (retirada && !dados.ovt_retirada) { toast("Informe a data da retirada.", "erro"); $("#ovRet").focus(); return; }
+        if (retirada && dados.ovt_retirada < dados.ovt_colocacao) { toast("A data da retirada não pode ser antes da colocação.", "erro"); $("#ovRet").focus(); return; }
+        if (!dados.ovt_status) { toast("Escolha o status da ovitrampa (1, 2 ou 3).", "erro"); $("#ovStatus").focus(); return; }
+        if (dados.ovt_status === 3 && !dados.ovt_probl_colocacao) { toast("Ovitrampa não instalada: escolha o problema na colocação.", "erro"); $("#ovProbCol").focus(); return; }
+        if (dados.ovt_status !== 3 && !dados.ovt_tipo_imovel) { toast("Escolha o tipo de imóvel (Res, Com, TB ou Out).", "erro"); $("#ovTipo").focus(); return; }
         var nImov = ["res_residencia", "res_comercio", "res_tb", "res_outros", "pend_recusado", "pend_fechado", "pend_abandonado", "pend_vazio"]
           .reduce(function (a, k) { return a + num(dados[k]); }, 0);
-        if (!nImov) {
+        if (!nImov && dados.ovt_status !== 3) {
           toast("Informe o imóvel da ovitrampa: o tipo (Residência, Comércio, TB ou Outros) ou, se estava fechado ou recusado, a pendência.", "erro");
           $('#fFad1 [data-f="res_residencia"]').focus(); return;
         }
@@ -1661,7 +1758,7 @@
         tpPve: juntar("tp_pve"), codigo: unicos(cabs.map(function (c) { return c.codigo_pe; }).concat(semanal ? [] : regs.map(function (r) { return r.paleta; }))).join(", "), visita: juntar("visita_pe"), mes: juntar("mes_ovt") || (!semanal && regs.some(function (r) { return r.acao === "OVT"; }) ? mesDaSemana(seg) : ""), qtNotif: qtNotif ? String(qtNotif) : "",
         tpAcao: unicos(princ.concat(apoio)).join(", "), principal: princ.length > 0, apoio: apoio.length > 0,
         nomeEvento: juntar("nome_evento") || (o.trabalho === "svs" ? "SVS na Rua" : ""),
-        amostras: (function () { var n = regs.filter(function (r) { return r.acao === "OVT" && r.procedimento === "retirada"; }).length; return n ? String(n) : ""; })(),
+        amostras: "", // "Número de amostras" não é preenchido
         nomePeba: ag ? ag.nome + (mat ? " · Mat. " + mat : "") : (cl ? cl.nome_curto + " · todos os agentes" : "")
       },
       tot: somaForm(regs),
@@ -1702,7 +1799,57 @@
     return lista;
   }
   // FAD-07 da ovitrampa: uma folha para cada armadilha, só com os dados dela; expediente 1,0 · 1,0 · 0,0 no dia da ação
-  function folhasOvitrampa(regs, seg, o) {
+  // linha do FAD-01 (Boletim diário) de uma visita de ovitrampa
+  var TIPO_LETRA = { Res: "R", Com: "C", TB: "TB", Out: "O" };
+  function linhaBoletimOvt(r, ov) {
+    var tipo = TIPO_LETRA[r.ovt_tipo_imovel] || (num(r.res_residencia) ? "R" : num(r.res_comercio) ? "C" : num(r.res_tb) ? "TB" : num(r.res_outros) ? "O" : "");
+    var sit = num(r.pend_recusado) ? "R" : num(r.pend_fechado) ? "F" : num(r.pend_abandonado) ? "AB" : num(r.pend_vazio) ? "V" : tipo ? "–" : "";
+    return {
+      logradouro: ov && ov.logradouro ? ov.logradouro : "",
+      numero: r.ovt_imovel_num || (ov && ov.numero && ov.numero !== "0" ? ov.numero : ""),
+      tipo: tipo, situacao: sit
+    };
+  }
+  // pacote de impressão da ovitrampa: folhas (FAD-07 + FAD-01 por armadilha) e o Monitoramento (só retiradas, por agente)
+  async function pacoteOvitrampa(regs, seg, o) {
+    var ovt = regs.filter(function (r) { return r.acao === "OVT"; });
+    var ids = unicos(ovt.map(function (r) { return r.ovitrampa_id; })), cad = {};
+    if (ids.length) (await q(sb.from("ovitrampas").select("id,codigo,logradouro,numero").in("id", ids)) || []).forEach(function (x) { cad[x.id] = x; });
+    var folhas = folhasOvitrampa(ovt, seg, o, cad);
+    var porAg = {};
+    ovt.filter(function (r) { return r.procedimento === "retirada"; }).sort(function (a, b) {
+      return String(a.data).localeCompare(String(b.data)) || String(a.paleta || "").localeCompare(String(b.paleta || ""), "pt-BR", { numeric: true });
+    }).forEach(function (r) {
+      var ag = (o.ag && o.ag.id === r.agente_id) ? o.ag : (agente(r.agente_id) || { nome: "Agente sem cadastro" });
+      var mat = ag.matricula_exibicao || ag.matricula || "";
+      if (!porAg[r.agente_id]) porAg[r.agente_id] = { agente: (mat ? mat + " / " : "") + ag.nome, nome: ag.nome, linhas: [] };
+      porAg[r.agente_id].linhas.push({
+        codigo: r.paleta || "", ra: r.ra || "19", bairro: r.bairro || "", subloc: r.localidade || "", estrato: r.estrato || "", cus: r.cus || "",
+        territorio: r.territorio || "", colocacao: r.ovt_colocacao ? D.dma(r.ovt_colocacao) : "", status: r.ovt_status || "",
+        problCol: r.ovt_probl_colocacao || "", imovel: r.ovt_imovel_num || "", tipo: r.ovt_tipo_imovel || "", morador: r.morador || "",
+        retirada: D.dma(r.ovt_retirada || r.data), problRet: r.ovt_probl_retirada || ""
+      });
+    });
+    var monitoramento = Object.keys(porAg).map(function (k) { return porAg[k]; }).sort(function (a, b) { return a.nome.localeCompare(b.nome, "pt-BR"); });
+    return { folhas: folhas, monitoramento: monitoramento };
+  }
+  async function baixarOvitrampa(pacote, nome) {
+    if (!window.Formularios || !window.Formularios.gerarOvitrampa) throw new Error("O gerador de formulários não carregou. Recarregue a página.");
+    var res = await window.Formularios.gerarOvitrampa(pacote.folhas, pacote.monitoramento, { titulo: nome });
+    if (urlPdf) URL.revokeObjectURL(urlPdf);
+    urlPdf = URL.createObjectURL(new Blob([res.bytes], { type: "application/pdf" }));
+    var nf = pacote.folhas.length, nRet = pacote.monitoramento.reduce(function (a, g) { return a + g.linhas.length; }, 0);
+    abrirModal("PDF pronto",
+      "<p><b>Ovitrampa</b> · " + nf + (nf > 1 ? " ovitrampas" : " ovitrampa") + " · " + res.paginas + " páginas</p>" +
+      '<p class="small muted" style="margin-top:6px">Para cada ovitrampa saem o FAD-07 (frente e verso) e o FAD-01: Boletim diário na frente e Resumo do trabalho de campo no verso. ' +
+      (nRet ? "Por último sai o <b>Monitoramento por Ovitrampa</b>, sozinho, com " + nRet + (nRet > 1 ? " retiradas." : " retirada.") :
+        "O <b>Monitoramento por Ovitrampa</b> não saiu porque não há retirada nesta semana.") +
+      " Mande imprimir em A4, tamanho real (100%), frente e verso.</p>" +
+      '<div class="pdf-pronto"><a class="btn btn--solid" href="' + urlPdf + '" target="_blank" rel="noopener">Abrir PDF</a>' +
+      '<a class="btn btn--ghost" href="' + urlPdf + '" download="' + esc(nome) + '.pdf">Baixar</a></div>',
+      [{ txt: "Fechar" }]);
+  }
+  function folhasOvitrampa(regs, seg, o, cad) {
     var grupos = {}, ordem = [];
     regs.filter(function (r) { return r.acao === "OVT"; }).sort(function (a, b) {
       return String(a.data).localeCompare(String(b.data)) || String(a.paleta || "").localeCompare(String(b.paleta || ""), "pt-BR", { numeric: true });
@@ -1715,7 +1862,9 @@
       var g = grupos[k], aid = g[0].agente_id;
       var ag = (o.ag && o.ag.id === aid) ? o.ag : (agente(aid) || { id: aid, nome: "Agente sem cadastro", matricula: "" });
       var exp = unicos(g.map(function (r) { return r.data; })).map(function (d) { return Object.assign({ agente_id: aid, data: d }, EXP_OVT); });
-      return montarFolha(g, seg, { ag: ag, cl: o.cl, sd: [], exp: exp, trabalho: "OVT" });
+      var folha = montarFolha(g, seg, { ag: ag, cl: o.cl, sd: [], exp: exp, trabalho: "OVT" });
+      folha.boletim = { linhas: g.map(function (r) { return linhaBoletimOvt(r, (cad || {})[r.ovitrampa_id]); }), mes: mesDaSemana(seg).slice(0, 3) };
+      return folha;
     });
   }
 
@@ -1737,7 +1886,7 @@
   }
   function nomeArquivo(tipo, seg, quem, trab) {
     var se = D.se(seg), t = TRABALHOS[trab] || TRABALHOS.semana;
-    var base = (tipo === "peba" ? "PEBA controle semanal" : "FAD-07 resumo semanal") + (t.arq ? " " + t.arq : "") + " SE" + pad2(se.se) + "-" + se.ano + " " + (quem || "");
+    var base = (tipo === "peba" ? "PEBA controle semanal" : tipo === "ovitrampa" ? "Ovitrampa FAD-07 FAD-01 monitoramento" : "FAD-07 resumo semanal") + (t.arq && tipo !== "ovitrampa" ? " " + t.arq : "") + " SE" + pad2(se.se) + "-" + se.ano + " " + (quem || "");
     return base.replace(/[^\p{L}\p{N} ._-]/gu, "").replace(/\s+/g, " ").trim();
   }
 
@@ -1775,15 +1924,18 @@
       '<label class="campo"><span>Trabalho</span><select class="sel" id="fmTrab">' + opcoesTrabalho() + "</select></label>" +
       '<label class="campo"><span>Clínica</span><select class="sel" id="fmCl">' + cls.map(function (c) { return '<option value="' + c.id + '"' + (c.id === cid ? " selected" : "") + ">" + esc(c.nome) + "</option>"; }).join("") + "</select></label>" +
       '<label class="campo" id="fmEscCampo"><span>Folhas</span><select class="sel" id="fmEsc"><option value="clinica">Uma folha com a soma da clínica</option><option value="cada">Uma folha para cada agente</option></select></label>' +
-      '<p class="small muted" id="fmOvtNota" hidden>Ovitrampa: sai um FAD-07 para cada armadilha, só com os dados dela.</p>',
+      '<p class="small muted" id="fmOvtNota" hidden>Ovitrampa: para cada armadilha saem o FAD-07 e o FAD-01 (boletim e resumo do trabalho de campo), só com os dados dela; no fim, o Monitoramento por Ovitrampa com as retiradas.</p>',
       [{ txt: "Cancelar" }, {
         txt: "Gerar PDF", classe: "btn--solid", ocupado: "Gerando…", acao: async function () {
           var tipo = $("#fmTipo").value, c = clinica($("#fmCl").value), modo = $("#fmEsc").value, trab = $("#fmTrab").value;
           var ds = filtrarTrabalho(await dadosSemana({ clinica: c.id }, seg), trab);
           if (!ds.regs.length && !ds.exp.length) { toast(trab === "semana" ? "Nada lançado da " + c.nome_curto + " nesta semana." : "Nenhum lançamento de " + TRABALHOS[trab].nome + " da " + c.nome_curto + " nesta semana.", "erro"); return false; }
+          if (trab === "OVT" && tipo === "resumo") {
+            await baixarOvitrampa(await pacoteOvitrampa(ds.regs, seg, { cl: c }), nomeArquivo("ovitrampa", seg, c.nome_curto, trab));
+            return false;
+          }
           var folhas;
-          if (trab === "OVT" && tipo === "resumo") folhas = folhasOvitrampa(ds.regs, seg, { cl: c });
-          else if (modo === "cada") {
+          if (modo === "cada") {
             var ids = unicos(ds.regs.map(function (r) { return r.agente_id; }).concat(ds.exp.map(function (e) { return e.agente_id; })));
             folhas = ids.map(function (id) {
               return { ag: agente(id) || { id: id, nome: "Agente sem cadastro", matricula: "" }, id: id };
@@ -1902,7 +2054,8 @@
   }
 
   function csvFad1(nome, regs, inds) {
-    var cab = ["Data", "Dia", "Unidade", "Matrícula", "Agente", "Ação especial", "RA", "Bairro", "Localidade", "CUS", "Estrato", "Território", "Ciclo", "Semana", "Modalidade", "Paleta", "Morador", "Procedimento", "Quarteirão", "Concluído",
+    var cab = ["Data", "Dia", "Unidade", "Matrícula", "Agente", "Ação especial", "RA", "Bairro", "Localidade", "CUS", "Estrato", "Território", "Ciclo", "Semana", "Modalidade", "Paleta", "Morador", "Procedimento",
+      "OVT data colocação", "OVT status", "OVT probl. colocação", "OVT nº do imóvel", "OVT tipo de imóvel", "OVT data retirada", "OVT probl. retirada", "Quarteirão", "Concluído",
       "TP de PVE", "Código (PE/PC/OVT)", "Visita (PE/PC)", "Mês (OVT/SESPAR)", "Ação principal", "Ação apoio", "Nome (evento/prédio)", "Notificações/atendimentos",
       "Residência", "Comércio", "TB", "Outros", "Total", "Imóveis inspecionados", "Imóveis informados", "Recusado", "Fechado", "Abandonado", "Vazio", "Total pendência", "% pendência",
       "Tratamento tipo", "Quantidade", "Unidade", "Qtd. depósito"]
@@ -1912,7 +2065,9 @@
     regs.slice().sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; }).forEach(function (r) {
       var a = agente(r.agente_id) || {}, c = clinica(r.clinica_id) || {}, k = calcFad1(r);
       L.push([D.dma(r.data), D.DIAS_CURTOS[D.parse(r.data).getDay()], c.nome || "", a.matricula_exibicao || a.matricula || "", a.nome || "", tipoDoLanc(r) ? TIPOS_ACAO[tipoDoLanc(r)].nome : "",
-        r.ra, r.bairro, r.localidade, r.cus, r.estrato, r.territorio, r.ciclo, r.semana, ACOES[r.acao] || "", r.paleta || "", r.morador || "", PROCED[r.procedimento] || "", r.quarteirao, r.concluido == null ? "" : r.concluido ? "Sim" : "Não",
+        r.ra, r.bairro, r.localidade, r.cus, r.estrato, r.territorio, r.ciclo, r.semana, ACOES[r.acao] || "", r.paleta || "", r.morador || "", PROCED[r.procedimento] || "",
+        r.ovt_colocacao ? D.dma(r.ovt_colocacao) : "", r.ovt_status || "", r.ovt_probl_colocacao || "", r.ovt_imovel_num || "", r.ovt_tipo_imovel || "",
+        r.ovt_retirada ? D.dma(r.ovt_retirada) : "", r.ovt_probl_retirada || "", r.quarteirao, r.concluido == null ? "" : r.concluido ? "Sim" : "Não",
         r.tp_pve, r.codigo_pe, r.visita_pe, r.mes_ovt, r.acao_principal, r.acao_apoio, r.nome_evento, r.qt_notificacoes,
         r.res_residencia, r.res_comercio, r.res_tb, r.res_outros, k.res_total, k.res_total, r.imoveis_informados, r.pend_recusado, r.pend_fechado, r.pend_abandonado, r.pend_vazio, k.pend_total,
         k.pend_pct == null ? "" : String(k.pend_pct).replace(".", ","), r.trat_tipo, r.trat_quantidade == null ? "" : String(r.trat_quantidade).replace(".", ","), r.trat_unidade, r.trat_qtd_deposito]

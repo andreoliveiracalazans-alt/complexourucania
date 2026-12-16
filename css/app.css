@@ -393,3 +393,6 @@ a.sub-tab.is-on{ color:#fff; }
 .inp.inp--fixo:focus{ border-color:var(--line); box-shadow:none; }
 /* botão de apagar fica do lado esquerdo do rodapé do modal */
 .modal__rodape .btn--esq{ margin-right:auto; }
+
+/* ovitrampa: subtítulos Colocação / Retirada */
+.ov-sub{ font-size:.82rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:16px 0 6px; font-weight:700; }

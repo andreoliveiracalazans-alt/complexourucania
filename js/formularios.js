@@ -11,7 +11,8 @@
   // ficam no bucket privado "documentos" do Supabase; o app informa o link temporário (api.resolverUrl)
   var MODELOS = {
     peba: "peba-controle-semanal.pdf",
-    resumo: "fad-07-resumo-semanal.pdf"
+    resumo: "fad-07-resumo-semanal.pdf",
+    boletim: "fad-01-producao-diaria.pdf" // FAD-01: Boletim diário (frente) + Resumo do trabalho de campo (verso)
   };
   var LIB = "js/vendor/pdf-lib.min.js";
   var cacheModelo = {};
@@ -252,6 +253,227 @@
     linhaAbs(ex.total, ABS.total, fb);
   }
 
+  /* ================================================================
+     FAD-01 · Boletim diário (frente) e Resumo do trabalho de campo (verso)
+     Mesmo esquema do FAD-07: digitalizado a 300 dpi, células [u, v, largura, altura]
+     medidas na imagem "em pé" (3483 × 2448 px).
+     ================================================================ */
+  var BOL = {
+    ra: [187, 305, 132, 60], bairro: [442, 305, 526, 60], subloc: [1225, 305, 523, 60], unidade: [2074, 305, 590, 60],
+    estrato: [2806, 305, 148, 60], territorio: [3125, 305, 306, 60],
+    ciclo: [217, 365, 103, 62], semana: [482, 365, 111, 62], LI: [649, 365, 111, 62], PVE: [858, 365, 110, 62],
+    RT: [1100, 365, 110, 62], OVT: [1407, 365, 109, 62], tpPve: [1725, 365, 650, 62], nomeEvento: [2765, 365, 667, 62],
+    mes: [483, 427, 110, 59], visita: [858, 427, 110, 59], tpAcao: [1180, 427, 546, 59], principal: [1892, 427, 94, 59],
+    apoio: [2107, 427, 94, 59], qtNotif: [2553, 427, 190, 59], codigo: [3121, 427, 310, 59], quarteirao: [3121, 118, 310, 70]
+  };
+  var BOL_MARCAS = { concSim: [3156, 223], concNao: [3319, 223] };
+  // linhas da tabela (topo de cada linha) e colunas [u, largura]
+  var BOL_LINHAS = [757, 820, 885, 950, 1015, 1080, 1145, 1210, 1274, 1339, 1404, 1469, 1534, 1599], BOL_ALT = 63;
+  var BOL_COLS = { logradouro: [114, 734], numero: [848, 138], tipo: [986, 107], situacao: [1093, 105] };
+  var BOL2 = {
+    LI: [490, 231, 119, 59], PVE: [1015, 231, 118, 59], RT: [1516, 231, 118, 59], OVT: [1841, 231, 118, 59], quarteirao: [2272, 231, 495, 59],
+    R: [53, 504, 151, 58], C: [204, 504, 152, 58], TB: [356, 504, 150, 58], O: [506, 504, 152, 58], resTotal: [658, 504, 150, 58],
+    informados: [1906, 504, 216, 58], recusa: [2122, 504, 175, 58], fechado: [2297, 504, 176, 58], aband: [2473, 504, 175, 58],
+    vazio: [2648, 504, 175, 58], recup: [2823, 504, 176, 58], pendTotal: [2999, 504, 175, 58],
+    nome: [1744, 2261, 1087, 56], matricula: [3027, 2261, 341, 56], data: [3027, 2320, 341, 55]
+  };
+  var BOL2_MARCAS = { concSim: [3038, 262], concNao: [3201, 262] };
+  var BOL_ESQ = { bairro: 1, subloc: 1, unidade: 1, tpPve: 1, nomeEvento: 1, tpAcao: 1, codigo: 1, quarteirao: 1, territorio: 1, nome: 1, logradouro: 1 };
+
+  // escreve deitado (girado 90°) dentro de uma célula [u, v, w, h] da imagem em pé
+  function celDeitada(L, pag, caixa, valor, tam, fonte, tinta, esquerda) {
+    if (!caixa || valor == null || valor === "") return;
+    var a = ajustar(fonte, valor, tam || 9, caixa[2] * K - 5, 4.5);
+    var u0 = esquerda ? caixa[0] * K + 3 : (caixa[0] + caixa[2] / 2) * K - a.w / 2;
+    var vBase = (caixa[1] + caixa[3] / 2) * K + a.s * 0.36;
+    pag.drawText(a.t, { x: vBase, y: u0, size: a.s, font: fonte, color: tinta, rotate: L.degrees(90) });
+  }
+  function marcaDeitada(L, pag, p, fb, tinta) {
+    var tam = 9, w = fb.widthOfTextAtSize("X", tam);
+    pag.drawText("X", { x: p[1] * K + tam * 0.36, y: p[0] * K - w / 2, size: tam, font: fb, color: tinta, rotate: L.degrees(90) });
+  }
+
+  function desenharBoletim(L, pags, f, fb, folha, tinta) {
+    var c = folha.cab, t = folha.tot, b = folha.boletim || {}, p1 = pags[0], p2 = pags[1];
+    var cel = function (pag, mapa, nome, valor, tam, fonte) { celDeitada(L, pag, mapa[nome], valor, tam, fonte || f, tinta, BOL_ESQ[nome]); };
+    // frente: cabeçalho
+    cel(p1, BOL, "ra", c.ra, 9, fb); cel(p1, BOL, "bairro", c.bairro, 9, fb); cel(p1, BOL, "subloc", c.subloc, 9, fb);
+    cel(p1, BOL, "unidade", c.unidade, 8.5, fb); cel(p1, BOL, "estrato", c.estrato, 9, fb); cel(p1, BOL, "territorio", c.territorio, 8.5, fb);
+    cel(p1, BOL, "ciclo", c.ciclo, 9, fb); cel(p1, BOL, "semana", c.semana, 9, fb);
+    ["LI", "RT", "PVE", "OVT"].forEach(function (a) { if (c.acoes && c.acoes[a]) cel(p1, BOL, a, "X", 10, fb); });
+    cel(p1, BOL, "tpPve", c.tpPve, 8.5); cel(p1, BOL, "nomeEvento", c.nomeEvento, 8.5); cel(p1, BOL, "mes", b.mes || c.mes, 8.5);
+    cel(p1, BOL, "visita", c.visita, 8.5); cel(p1, BOL, "tpAcao", c.tpAcao, 8.5);
+    if (c.principal) cel(p1, BOL, "principal", "X", 10, fb); if (c.apoio) cel(p1, BOL, "apoio", "X", 10, fb);
+    cel(p1, BOL, "qtNotif", c.qtNotif || ""); cel(p1, BOL, "codigo", c.codigo, 8.5); cel(p1, BOL, "quarteirao", c.quarteirao, 9, fb);
+    if (c.concluido === true) marcaDeitada(L, p1, BOL_MARCAS.concSim, fb, tinta); else if (c.concluido === false) marcaDeitada(L, p1, BOL_MARCAS.concNao, fb, tinta);
+    // frente: uma linha por visita (logradouro, nº, tipo, situação)
+    (b.linhas || []).slice(0, BOL_LINHAS.length).forEach(function (ln, i) {
+      var v0 = BOL_LINHAS[i];
+      Object.keys(BOL_COLS).forEach(function (k) {
+        var col = BOL_COLS[k];
+        celDeitada(L, p1, [col[0], v0, col[1], BOL_ALT], ln[k], k === "logradouro" ? 8.5 : 9, f, tinta, BOL_ESQ[k]);
+      });
+    });
+    if (!p2) return;
+    // verso: Resumo do trabalho de campo
+    ["LI", "RT", "PVE", "OVT"].forEach(function (a) { if (c.acoes && c.acoes[a]) cel(p2, BOL2, a, "X", 10, fb); });
+    cel(p2, BOL2, "quarteirao", c.quarteirao, 9, fb);
+    if (c.concluido === true) marcaDeitada(L, p2, BOL2_MARCAS.concSim, fb, tinta); else if (c.concluido === false) marcaDeitada(L, p2, BOL2_MARCAS.concNao, fb, tinta);
+    cel(p2, BOL2, "R", n(t.res_residencia || 0)); cel(p2, BOL2, "C", n(t.res_comercio || 0)); cel(p2, BOL2, "TB", n(t.res_tb || 0));
+    cel(p2, BOL2, "O", n(t.res_outros || 0)); cel(p2, BOL2, "resTotal", n(t.res_total || 0), 9.5, fb);
+    cel(p2, BOL2, "informados", n(t.imoveis_informados || 0)); cel(p2, BOL2, "recusa", n(t.pend_recusado || 0));
+    cel(p2, BOL2, "fechado", n(t.pend_fechado || 0)); cel(p2, BOL2, "aband", n(t.pend_abandonado || 0)); cel(p2, BOL2, "vazio", n(t.pend_vazio || 0));
+    cel(p2, BOL2, "pendTotal", n(t.pend_total || 0), 9.5, fb);
+    var r = folha.responsavel || {};
+    cel(p2, BOL2, "nome", r.nome, 9, fb); cel(p2, BOL2, "matricula", r.matricula, 9, fb); cel(p2, BOL2, "data", folha.dataAcao || "", 9, fb);
+  }
+
+  /* ================================================================
+     Monitoramento por Ovitrampa (desenhado do zero, A4 deitado 842 × 595 pt)
+     Só sai na retirada. Uma página por agente (até 24 ovitrampas).
+     ================================================================ */
+  var MON_COLS = [
+    ["CÓD. DA OVT", 40, "codigo"], ["ACOMP APOIO", 24, "", 1], ["RA", 18, "ra", 1], ["CÓD BAIRRO", 22, "bairro", 1], ["CÓD SUB LOC", 22, "subloc", 1],
+    ["ESTRATO", 22, "estrato", 1], ["UNID. SAÚDE", 22, "cus", 1], ["TERRITÓRIO", 48, "territorio"], ["DATA COLOCAÇÃO", 42, "colocacao"],
+    ['STATUS?? ("1"/"2"/"3")', 22, "status", 1], ["PROBL NA COLOCAÇÃO", 22, "problCol", 1], ["Nº DO IMÓVEL EM QUE FOI INSTALADO", 32, "imovel"],
+    ["TIPO DE IMÓVEL", 22, "tipo", 1], ["NOME DO MORADOR", 90, "morador"], ["DATA RETIRADA", 42, "retirada"], ["PROBL NA RETIRADA", 22, "problRet", 1],
+    ['CÓD "VIGIDADOS" (9999999-9999999-O99999-99)', 80, ""], ["DATA LEITURA", 50, ""], ["QTD. DE OVOS NA PALETA", 32, ""], ["QTD. DE OVOS VIÁVEIS", 30, ""],
+    ["Ae aegypti", 26, "", 0, 1], ["Ae albop", 26, "", 0, 1], ["Outras espécies", 28, "", 0, 1], ["QTD. DE OVOS NÃO ECLODIDOS", 32, ""]
+  ];
+  var MON_LINHAS = 24;
+  var MON_LEGENDA = [
+    ["STATUS?? (1/2/3): ", '1 - Ovitrampa "instalada no Local Cadastrado"; 2 - Ovitrampa "Instalada no imóvel ao lado"; 3 - Ovitrampa "Não instalada";'],
+    ["PROBL NA COLOCAÇÃO: ", "1-Não Instalada devido a Área de Risco; 2-Imóvel Fechado ou Recusado (no cadastrado e nos imóveis ao lado); 10-Outros (Justificar no verso)"],
+    ["PROBL NA RETIRADA: ", '3-Ovitrampa e/ou Paleta desaparecida; 4-Intervalo entre "Colocação" e "Retirada" MENOR que 7 dias; 5-Intervalo entre "Colocação" e "Retirada" MAIOR que 7 dias;'],
+    ["", "6-Ovitrampa ou Paleta quebrada; 7-Ovitrampa ou Paleta movida; 8-Ovitrampa seca/virada; 9-Sem acesso ao imóvel (Retornar outro dia);"],
+    ["Tipo de Imovel: ", '"Res", "Com", "TB", "Out"']
+  ];
+  function quebrar(fonte, t, tam, larg) {
+    var palavras = txt(t).split(" "), linhas = [], atual = "";
+    palavras.forEach(function (p) {
+      var teste = atual ? atual + " " + p : p;
+      if (fonte.widthOfTextAtSize(teste, tam) <= larg || !atual) atual = teste; else { linhas.push(atual); atual = p; }
+    });
+    if (atual) linhas.push(atual);
+    return linhas;
+  }
+  // maior tamanho (até 6,3) em que cada palavra cabe na largura e o texto cabe em "maxLinhas" linhas
+  function tamCabe(fonte, t, larg, maxLinhas) {
+    var tam = 6.3;
+    while (tam > 4.2) {
+      var cabe = txt(t).split(" ").every(function (p) { return fonte.widthOfTextAtSize(p, tam) <= larg; });
+      if (cabe && quebrar(fonte, t, tam, larg).length <= maxLinhas) return tam;
+      tam -= 0.2;
+    }
+    return tam;
+  }
+  function desenharMonitoramento(L, doc, f, fb, grupo, linhas, tinta) {
+    var W = 842, H = 595.28, pag = doc.addPage([W, H]), preto = L.rgb(0, 0, 0), cinza = L.rgb(0.85, 0.85, 0.85);
+    var x0 = 13, larg = W - 26, topo = H - 16;
+    var ret = function (x, yTopo, w, h, fundo) { pag.drawRectangle({ x: x, y: yTopo - h, width: w, height: h, borderColor: preto, borderWidth: 0.7, color: fundo }); };
+    var texto = function (t, x, y, tam, fonte, cor) { pag.drawText(txt(t), { x: x, y: y, size: tam, font: fonte, color: cor || preto }); };
+    // título e ciclo
+    var hT = 24; ret(x0, topo, larg, hT);
+    var ciclo = 150; pag.drawLine({ start: { x: x0 + larg - ciclo, y: topo }, end: { x: x0 + larg - ciclo, y: topo - hT }, thickness: 0.7, color: preto });
+    var tit = "MONITORAMENTO POR OVITRAMPA", tt = 12;
+    texto(tit, x0 + (larg - ciclo - fb.widthOfTextAtSize(tit, tt)) / 2, topo - hT / 2 - tt * 0.36, tt, fb);
+    texto("CICLO OVT:", x0 + larg - ciclo + 8, topo - hT / 2 - 3.5, 9.5, fb);
+    texto("/20____", x0 + larg - 48, topo - hT / 2 - 3.5, 9.5, fb);
+    // agente e técnico de laboratório
+    var y2 = topo - hT, h2 = 17, lab = 300;
+    ret(x0, y2, larg, h2);
+    pag.drawLine({ start: { x: x0 + larg - lab, y: y2 }, end: { x: x0 + larg - lab, y: y2 - h2 }, thickness: 0.7, color: preto });
+    texto("Matrícula / Nome do Agente:", x0 + 4, y2 - h2 / 2 - 3, 8.5, fb);
+    var ag = ajustar(fb, grupo.agente || "", 9, larg - lab - 140, 6);
+    texto(ag.t, x0 + 132, y2 - h2 / 2 - 3, ag.s, fb, tinta);
+    texto("Mat. Téc. de Lab:", x0 + larg - lab + 4, y2 - h2 / 2 - 3, 8.5, fb);
+    // cabeçalho da tabela
+    var y3 = y2 - h2, hc = 74, hEcl = 22, ux = x0;
+    MON_COLS.forEach(function (col, i) {
+      var w = col[1], vertical = col[3], ecl = col[4];
+      if (ecl) {
+        if (i === 20) { // faixa "ECLOSÃO: QTD. DE LARVAS" sobre as 3 colunas
+          ret(ux, y3, 80, hEcl, cinza);
+          var e = "ECLOSÃO: QTD. DE LARVAS", te = tamCabe(fb, e, 76, 1);
+          texto(e, ux + (80 - fb.widthOfTextAtSize(e, te)) / 2, y3 - hEcl / 2 - 2.2, te, fb);
+        }
+        ret(ux, y3 - hEcl, w, hc - hEcl, cinza);
+        var tE = tamCabe(fb, col[0], w - 3, 4), lsE = quebrar(fb, col[0], tE, w - 3);
+        lsE.forEach(function (l, k) { texto(l, ux + (w - fb.widthOfTextAtSize(l, tE)) / 2, y3 - hEcl - (hc - hEcl) / 2 + (lsE.length / 2 - k - 0.8) * (tE + 0.9), tE, fb); });
+      } else {
+        ret(ux, y3, w, hc, cinza);
+        if (vertical) {
+          var maxV = Math.max(1, Math.floor((w - 4) / 7)), tv = tamCabe(fb, col[0], hc - 12, maxV), lsV = quebrar(fb, col[0], tv, hc - 12);
+          lsV.forEach(function (l, k) {
+            var lw = fb.widthOfTextAtSize(l, tv);
+            pag.drawText(txt(l), { x: ux + w / 2 + (k - (lsV.length - 1) / 2) * (tv + 0.9) + tv * 0.36, y: y3 - hc / 2 - lw / 2, size: tv, font: fb, color: preto, rotate: L.degrees(90) });
+          });
+        } else {
+          var th = tamCabe(fb, col[0], w - 3, 7), ls = quebrar(fb, col[0], th, w - 3);
+          ls.forEach(function (l, k) { texto(l, ux + (w - fb.widthOfTextAtSize(l, th)) / 2, y3 - hc / 2 + (ls.length / 2 - k - 0.8) * (th + 0.9), th, fb); });
+        }
+      }
+      ux += w;
+    });
+    // linhas
+    var hl = 15.2, y4 = y3 - hc;
+    for (var r = 0; r < MON_LINHAS; r++) {
+      var dado = linhas[r], cx = x0, yt = y4 - r * hl;
+      MON_COLS.forEach(function (col) {
+        ret(cx, yt, col[1], hl);
+        var v = dado && col[2] ? dado[col[2]] : "";
+        if (v !== "" && v != null) {
+          var a = ajustar(f, v, 7.5, col[1] - 3, 4.5);
+          var esq = col[2] === "morador" || col[2] === "territorio";
+          texto(a.t, esq ? cx + 2 : cx + (col[1] - a.w) / 2, yt - hl / 2 - a.s * 0.36, a.s, f, tinta);
+        }
+        cx += col[1];
+      });
+    }
+    // legenda
+    var y5 = y4 - MON_LINHAS * hl, hlg = 12.4;
+    MON_LEGENDA.forEach(function (lg, i) {
+      var yt = y5 - i * hlg;
+      ret(x0, yt, larg, hlg);
+      var x = x0 + 4;
+      if (lg[0]) { texto(lg[0], x, yt - hlg / 2 - 2.6, 7.4, fb); x += fb.widthOfTextAtSize(txt(lg[0]), 7.4); }
+      var a = ajustar(f, lg[1], 7.4, larg - (x - x0) - 6, 5);
+      texto(a.t, x, yt - hlg / 2 - 2.6, a.s, f);
+    });
+    return pag;
+  }
+
+  // Ovitrampa: para cada armadilha FAD-07 (frente e verso) + FAD-01 (Boletim diário e Resumo do trabalho de campo);
+  // no fim, o Monitoramento por Ovitrampa (só das retiradas), que sai sozinho.
+  async function gerarOvitrampa(folhas, monitoramento, opcoes) {
+    opcoes = opcoes || {};
+    if (!folhas || !folhas.length) throw new Error("Nada para imprimir.");
+    var L = opcoes.lib || await carregarLib();
+    var mRes = await L.PDFDocument.load(opcoes.modeloResumo || await carregarModelo("resumo"));
+    var mBol = await L.PDFDocument.load(opcoes.modeloBoletim || await carregarModelo("boletim"));
+    var doc = await L.PDFDocument.create();
+    doc.setTitle(opcoes.titulo || "Ovitrampa - FAD-07, FAD-01 e monitoramento");
+    doc.setCreator("Sistema Complexo Urucânia");
+    doc.setProducer("Complexo Urucânia · pdf-lib");
+    var f = await doc.embedFont(L.StandardFonts.Helvetica);
+    var fb = await doc.embedFont(L.StandardFonts.HelveticaBold);
+    var tinta = L.rgb(0.05, 0.16, 0.5);
+    for (var i = 0; i < folhas.length; i++) {
+      var pr = await doc.copyPages(mRes, mRes.getPageIndices());
+      pr.forEach(function (p) { doc.addPage(p); });
+      desenharResumo(L, pr, f, fb, folhas[i], tinta);
+      var pb = await doc.copyPages(mBol, mBol.getPageIndices());
+      pb.forEach(function (p) { doc.addPage(p); });
+      desenharBoletim(L, pb, f, fb, folhas[i], tinta);
+    }
+    var nMon = 0;
+    (monitoramento || []).forEach(function (g) {
+      for (var k = 0; k < g.linhas.length; k += MON_LINHAS) { desenharMonitoramento(L, doc, f, fb, g, g.linhas.slice(k, k + MON_LINHAS), tinta); nMon++; }
+    });
+    var bytes = await doc.save();
+    return { bytes: bytes, paginas: doc.getPageCount(), monitoramento: nMon };
+  }
+
   /* ================================================================ */
   async function gerar(tipo, folhas, opcoes) {
     opcoes = opcoes || {};
@@ -278,7 +500,7 @@
     return doc.save();
   }
 
-  var api = { gerar: gerar, MODELOS: MODELOS };
+  var api = { gerar: gerar, gerarOvitrampa: gerarOvitrampa, MODELOS: MODELOS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.Formularios = api;
 })(typeof window !== "undefined" ? window : globalThis);
