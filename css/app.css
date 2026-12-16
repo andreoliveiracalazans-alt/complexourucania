@@ -396,3 +396,7 @@ a.sub-tab.is-on{ color:#fff; }
 
 /* ovitrampa: subtítulos Colocação / Retirada */
 .ov-sub{ font-size:.82rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:16px 0 6px; font-weight:700; }
+
+/* pergunta de sublocalidade/quarteirão antes de imprimir */
+.escolha-local{ border:1px solid var(--line); border-radius:12px; padding:8px 12px 4px; margin:12px 0 0; }
+.escolha-local legend{ font-weight:700; font-size:.88rem; padding:0 6px; }

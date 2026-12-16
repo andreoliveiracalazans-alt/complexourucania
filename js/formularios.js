@@ -443,11 +443,13 @@
     return pag;
   }
 
-  // Ovitrampa: para cada armadilha FAD-07 (frente e verso) + FAD-01 (Boletim diário e Resumo do trabalho de campo);
-  // no fim, o Monitoramento por Ovitrampa (só das retiradas), que sai sozinho.
-  async function gerarOvitrampa(folhas, monitoramento, opcoes) {
+  // Ovitrampa, por agente: um FAD-07 (frente e verso) para cada armadilha e o FAD-01 com todas as visitas
+  // (Boletim diário na frente, Resumo do trabalho de campo no verso). No fim, um Monitoramento por Ovitrampa
+  // para cada endereço, com uma página em branco entre eles (cada um sai sozinho na folha no frente e verso).
+  async function gerarOvitrampa(pacote, opcoes) {
     opcoes = opcoes || {};
-    if (!folhas || !folhas.length) throw new Error("Nada para imprimir.");
+    var blocos = (pacote && pacote.blocos) || [];
+    if (!blocos.length) throw new Error("Nada para imprimir.");
     var L = opcoes.lib || await carregarLib();
     var mRes = await L.PDFDocument.load(opcoes.modeloResumo || await carregarModelo("resumo"));
     var mBol = await L.PDFDocument.load(opcoes.modeloBoletim || await carregarModelo("boletim"));
@@ -458,17 +460,25 @@
     var f = await doc.embedFont(L.StandardFonts.Helvetica);
     var fb = await doc.embedFont(L.StandardFonts.HelveticaBold);
     var tinta = L.rgb(0.05, 0.16, 0.5);
-    for (var i = 0; i < folhas.length; i++) {
-      var pr = await doc.copyPages(mRes, mRes.getPageIndices());
-      pr.forEach(function (p) { doc.addPage(p); });
-      desenharResumo(L, pr, f, fb, folhas[i], tinta);
-      var pb = await doc.copyPages(mBol, mBol.getPageIndices());
-      pb.forEach(function (p) { doc.addPage(p); });
-      desenharBoletim(L, pb, f, fb, folhas[i], tinta);
+    for (var b = 0; b < blocos.length; b++) {
+      for (var i = 0; i < blocos[b].fad07.length; i++) {
+        var pr = await doc.copyPages(mRes, mRes.getPageIndices());
+        pr.forEach(function (p) { doc.addPage(p); });
+        desenharResumo(L, pr, f, fb, blocos[b].fad07[i], tinta);
+      }
+      for (var j = 0; j < blocos[b].boletins.length; j++) {
+        var pb = await doc.copyPages(mBol, mBol.getPageIndices());
+        pb.forEach(function (p) { doc.addPage(p); });
+        desenharBoletim(L, pb, f, fb, blocos[b].boletins[j], tinta);
+      }
     }
     var nMon = 0;
-    (monitoramento || []).forEach(function (g) {
-      for (var k = 0; k < g.linhas.length; k += MON_LINHAS) { desenharMonitoramento(L, doc, f, fb, g, g.linhas.slice(k, k + MON_LINHAS), tinta); nMon++; }
+    (pacote.monitoramento || []).forEach(function (g) {
+      for (var k = 0; k < g.linhas.length; k += MON_LINHAS) {
+        if (nMon > 0) doc.addPage([842, 595.28]); // página em branco: separa um monitoramento do outro
+        desenharMonitoramento(L, doc, f, fb, g, g.linhas.slice(k, k + MON_LINHAS), tinta);
+        nMon++;
+      }
     });
     var bytes = await doc.save();
     return { bytes: bytes, paginas: doc.getPageCount(), monitoramento: nMon };
