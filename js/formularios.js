@@ -88,8 +88,10 @@
       ["iA1", 109.4, 33], ["iA2", 144.2, 33], ["iB", 178.4, 33], ["iC", 212.9, 33], ["iD1", 247.2, 33], ["iD2", 282.4, 34],
       ["iE", 317.6, 33], ["iTot", 352.1, 33], ["tA1", 386.6, 33], ["tA2", 420.2, 30], ["tB", 453.2, 32], ["tC", 487.3, 32],
       ["tD1", 521.7, 33], ["tD2", 556.1, 32], ["tE", 590.8, 33], ["tTot", 624.3, 30], ["elim", 656.2, 30],
-      ["dCaixa", 689.2, 31], ["dOutros", 723.6, 33], ["semNec", 763.5, 43]
+      ["dCaixa", 689.2, 31], ["dOutros", 723.6, 33], ["semNec", 751.3, 21], ["semAcao", 773.9, 21]
     ],
+    // coluna "SEM Necessidade" do modelo, dividida em "Sem necess." e "Sem ação"
+    divSemNec: { x0: 740.38, x1: 784.78, meio: 762.58, topoCab: 226.85, fimCab: 249.29, fim: 383.95 },
     cab: {
       territorio: [108.5, 36.6, 152], nome: [87.5, 50.2, 175], cus: [308.5, 37.6, 56], estrato: [304, 50.2, 60],
       localidade: [423, 37.6, 212], subloc: [436, 50.2, 200], semana: [679, 38.6, 106]
@@ -113,11 +115,24 @@
     });
     v.iTot = String(s.insp_total || 0); v.tTot = String(s.trat_total || 0);
     q("elim", s.eliminados); q("dCaixa", s.dificil_caixa); q("dOutros", s.dificil_outros); q("semNec", s.sem_necessidade);
+    q("semAcao", s.sem_acao);
     return v;
+  }
+
+  // divide a coluna "SEM Necessidade" do PEBA em duas: "Sem necess." e "Sem ação"
+  function dividirSemNecessidade(L, pag, f) {
+    var H = PEBA.alt, d = PEBA.divSemNec, preto = L.rgb(0, 0, 0);
+    pag.drawRectangle({ x: d.x0 + 0.3, y: H - d.fimCab + 0.2, width: d.x1 - d.x0 - 0.6, height: d.fimCab - d.topoCab - 0.4, color: L.rgb(1, 1, 1) });
+    pag.drawLine({ start: { x: d.meio, y: H - d.topoCab }, end: { x: d.meio, y: H - d.fim }, thickness: 0.72, color: preto });
+    var tam = 5.7, meioE = (d.x0 + d.meio) / 2, meioD = (d.meio + d.x1) / 2;
+    var cab = function (t, cx, base) { pag.drawText(t, { x: cx - f.widthOfTextAtSize(t, tam) / 2, y: H - base, size: tam, font: f, color: preto }); };
+    cab("Sem", meioE, 235.6); cab("necess.", meioE, 243.6);
+    cab("Sem", meioD, 235.6); cab("ação", meioD, 243.6);
   }
 
   function desenharPeba(L, pag, f, fb, folha, tinta) {
     var H = PEBA.alt;
+    dividirSemNecessidade(L, pag, f);
     function esq(t, x, topo, larg, tam, fonte) {
       var a = ajustar(fonte || f, t, tam, larg, 5);
       if (a.t) pag.drawText(a.t, { x: x, y: H - topo - a.s * 0.36, size: a.s, font: fonte || f, color: tinta });
