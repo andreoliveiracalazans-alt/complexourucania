@@ -872,7 +872,7 @@
             return;
           }
           var folha1 = montarFolha(ds.regs, seg, { ag: ag, cl: cl, sd: ds.sd, exp: ds.exp, trabalho: trab });
-          if (b.dataset.form === "resumo" && !(await escolherLocais([{ titulo: "FAD-07 · " + ag.nome, folha: folha1 }]))) return;
+          if (b.dataset.form === "resumo" && !(await perguntarImpressao([{ titulo: "FAD-07 · " + ag.nome, folha: folha1 }]))) return;
           await baixarFormulario(b.dataset.form, [folha1], nomeArquivo(b.dataset.form, seg, ag.nome, trab), trab);
         } catch (e) { toast(traduz(e), "erro"); }
         finally { ocupado(b, false); }
@@ -1075,6 +1075,7 @@
       var ovt = modalidade() === "OVT";
       $("#secOvt").hidden = !ovt;
       $("#blocoTrat").hidden = ovt;
+      if ($("#secSemana")) $("#secSemana").hidden = ovt; // dados da semana são da rotina: paleta e morador ficam só na ovitrampa
       $("#campoConcl").hidden = ovt;
       if (travarExpOvt($("#secExp"), ovt)) expMudou = true;
     }
@@ -1326,7 +1327,7 @@
       ocupado(btn, true);
       try {
         if (!expDia || expMudou) await salvarExpediente(ag.id, dataForm, exp);
-        if ((!semDados && sem.algo) || (semDados && semMudou)) {
+        if (modalidade() !== "OVT" && ((!semDados && sem.algo) || (semDados && semMudou))) {
           await rpc("semana_dados_salvar", { p_agente: ag.id, p_data: dataForm, p_dados: sem });
         }
         await rpc("fad1_salvar", { p_dados: dados });
@@ -1695,10 +1696,10 @@
     return Object.keys(n).map(function (v) { return { v: v, n: n[v] }; })
       .sort(function (a, b) { return b.n - a.n || a.v.localeCompare(b.v, "pt-BR", { numeric: true }); });
   }
-  // pergunta qual sublocalidade e qual quarteirão vão no cabeçalho quando a folha tem mais de um
-  function escolherLocais(itens) {
-    var pend = itens.filter(function (it) { var c = it.folha.cab; return c.opcoesLocal.length > 1 || c.opcoesQuart.length > 1; });
-    if (!pend.length) return Promise.resolve(true);
+  // Antes de imprimir: a data que vai no campo "Data" de cada folha e, se a folha tiver mais de uma,
+  // qual sublocalidade e qual quarteirão saem no cabeçalho (o formulário só tem lugar para um).
+  function perguntarImpressao(itens) {
+    if (!itens.length) return Promise.resolve(true);
     return new Promise(function (resolve) {
       var ok = false;
       var sel = function (id, ops) {
@@ -1706,19 +1707,25 @@
           return '<option value="' + esc(x.v) + '">' + esc(x.v) + " (" + x.n + (x.n > 1 ? " lançamentos" : " lançamento") + ")</option>";
         }).join("") + "</select>";
       };
-      abrirModal("Qual vai ser impresso?",
-        '<p class="small muted">O formulário só tem lugar para <b>uma</b> sublocalidade e <b>um</b> quarteirão. Escolha o que vai sair no cabeçalho. Os totais continuam com todos os lançamentos.</p>' +
-        pend.map(function (it, i) {
+      var varios = itens.length > 1;
+      abrirModal("Antes de imprimir",
+        '<p class="small muted">Escolha a <b>data que vai sair no campo Data</b>' + (varios ? " de cada folha" : "") + ". Em branco, o campo sai vazio." +
+        (itens.some(function (it) { var c = it.folha.cab; return c.opcoesLocal.length > 1 || c.opcoesQuart.length > 1; }) ?
+          " Onde houver mais de uma sublocalidade ou quarteirão, escolha qual vai no cabeçalho (os totais continuam com todos os lançamentos)." : "") + "</p>" +
+        (varios ? '<label class="campo" style="margin-top:10px"><span>Mesma data em todas as folhas</span><input class="inp" type="date" id="imDataTodas"></label>' : "") +
+        itens.map(function (it, i) {
           var c = it.folha.cab;
-          return '<fieldset class="escolha-local"><legend>' + esc(it.titulo) + "</legend><div class=\"grade-campos\">" +
+          return '<fieldset class="escolha-local"><legend>' + esc(it.titulo) + '</legend><div class="grade-campos">' +
+            '<label class="campo"><span>Data</span><input class="inp" type="date" id="imData' + i + '" value="' + esc(it.folha.dataAcaoIso || "") + '"></label>' +
             (c.opcoesQuart.length > 1 ? '<label class="campo"><span>Nº do quarteirão</span>' + sel("elQ" + i, c.opcoesQuart) + "</label>" : "") +
             (c.opcoesLocal.length > 1 ? '<label class="campo"><span>Sublocalidade</span>' + sel("elL" + i, c.opcoesLocal) + "</label>" : "") +
             "</div></fieldset>";
         }).join(""),
         [{ txt: "Cancelar" }, {
           txt: "Imprimir", classe: "btn--solid", acao: function () {
-            pend.forEach(function (it, i) {
-              var c = it.folha.cab, eq = $("#elQ" + i), el = $("#elL" + i);
+            itens.forEach(function (it, i) {
+              var c = it.folha.cab, eq = $("#elQ" + i), el = $("#elL" + i), d = $("#imData" + i).value;
+              it.folha.dataAcao = d ? D.dma(d) : "";
               if (eq) {
                 c.quarteirao = eq.value;
                 c.concluido = Object.prototype.hasOwnProperty.call(c.concPorQuart, eq.value) ? c.concPorQuart[eq.value] : null;
@@ -1729,8 +1736,12 @@
             ok = true;
           }
         }]);
+      if (varios) $("#imDataTodas").addEventListener("input", function () {
+        var v = this.value;
+        itens.forEach(function (it, i) { $("#imData" + i).value = v; });
+      });
       // trocar o quarteirão já acerta a sublocalidade dele
-      pend.forEach(function (it, i) {
+      itens.forEach(function (it, i) {
         var eq = $("#elQ" + i), el = $("#elL" + i), m = it.folha.cab.quartLocal;
         if (!eq || !el) return;
         var acertar = function () { if (m[eq.value]) el.value = m[eq.value]; };
@@ -1824,6 +1835,7 @@
       quartConclTotal: nConc ? (nConc === 1 ? "1 quarteirão" : nConc + " quarteirões") : "",
       // data no rodapé do FAD-07: nos trabalhos (SVS, PVE, ovitrampa) é a data da ação; no semanal fica em branco
       dataAcao: o.trabalho && o.trabalho !== "semana" ? datasDaAcao(regs) : "",
+      dataAcaoIso: o.trabalho && o.trabalho !== "semana" ? (unicos(regs.map(function (r) { return r.data; }).filter(Boolean)).sort().pop() || "") : "",
       responsavel: ag
         ? { nome: String(ag.nome || "").toUpperCase(), matricula: mat, funcao: "agente" }
         : { nome: String(S.perfil.nome || "").toUpperCase(), matricula: S.perfil.matricula_exibicao || S.perfil.matricula || "", funcao: isGestor() ? "supervisor" : "agente" }
@@ -1916,7 +1928,7 @@
   }
   async function baixarOvitrampa(pacote, nome) {
     if (!window.Formularios || !window.Formularios.gerarOvitrampa) throw new Error("O gerador de formulários não carregou. Recarregue a página.");
-    if (!(await escolherLocais(itensOvitrampa(pacote)))) return;
+    if (!(await perguntarImpressao(itensOvitrampa(pacote)))) return;
     var res = await window.Formularios.gerarOvitrampa(pacote, { titulo: nome });
     if (urlPdf) URL.revokeObjectURL(urlPdf);
     urlPdf = URL.createObjectURL(new Blob([res.bytes], { type: "application/pdf" }));
@@ -1924,8 +1936,8 @@
     abrirModal("PDF pronto",
       "<p><b>Ovitrampa</b> · " + nf + (nf > 1 ? " ovitrampas" : " ovitrampa") + " · " + res.paginas + " páginas</p>" +
       '<p class="small muted" style="margin-top:6px">Na ordem: um FAD-07 para cada ovitrampa (frente e verso) e o Boletim diário com todas as visitas, com o Resumo do trabalho de campo no verso. ' +
-      (nm ? "Por último, " + (nm > 1 ? nm + " Monitoramentos por Ovitrampa, um para cada endereço, com uma página em branco entre eles" : "o Monitoramento por Ovitrampa") +
-        ", para cada um sair sozinho na folha ao imprimir frente e verso." :
+      (nm ? "Por último, " + (nm > 1 ? nm + " Monitoramentos por Ovitrampa, um para cada endereço, com uma página em branco entre eles, para cada um sair sozinho na folha ao imprimir frente e verso." :
+        "o Monitoramento por Ovitrampa, sozinho na folha.") :
         "O <b>Monitoramento por Ovitrampa</b> não saiu porque não há retirada nesta semana.") +
       " Mande imprimir em A4, tamanho real (100%), frente e verso.</p>" +
       '<div class="pdf-pronto"><a class="btn btn--solid" href="' + urlPdf + '" target="_blank" rel="noopener">Abrir PDF</a>' +
@@ -2026,7 +2038,7 @@
                 return montarFolha(ds.regs.filter(deste), seg, { ag: x.ag, cl: c, sd: ds.sd.filter(deste), exp: ds.exp.filter(deste), trabalho: trab });
               });
           } else folhas = [montarFolha(ds.regs, seg, { cl: c, sd: ds.sd, exp: ds.exp, trabalho: trab })];
-          if (tipo === "resumo" && !(await escolherLocais(folhas.map(function (f) {
+          if (tipo === "resumo" && !(await perguntarImpressao(folhas.map(function (f) {
             return { titulo: "FAD-07 · " + (modo === "cada" && f.responsavel ? f.responsavel.nome : c.nome_curto + " (soma da clínica)"), folha: f };
           })))) return false;
           await baixarFormulario(tipo, folhas, nomeArquivo(tipo, seg, c.nome_curto + (trab === "OVT" && tipo === "resumo" ? "" : modo === "cada" ? " por agente" : ""), trab), trab);

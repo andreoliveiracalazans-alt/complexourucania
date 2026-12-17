@@ -232,7 +232,7 @@
 
     var r = folha.responsavel || {};
     cel("respNome", r.nome, 9, fb); cel("respMat", r.matricula, 9, fb);
-    cel("respData", folha.dataAcao || "", 9, fb); // só nos FAD-07 de trabalhos (SVS, PVE, ovitrampa)
+    cel("respData", folha.dataAcao || "", 9, fb); // data escolhida na pergunta "Antes de imprimir"
     if (r.funcao === "supervisor") marca("supervisor"); else if (r.funcao === "agente") marca("agente");
 
     // página 2: absenteísmo (programado, trabalhado, outros e total = outros)
