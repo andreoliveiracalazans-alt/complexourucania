@@ -709,7 +709,9 @@
     var r = {};
     r.res_total = num(v.res_residencia) + num(v.res_comercio) + num(v.res_tb) + num(v.res_outros);
     r.pend_total = num(v.pend_recusado) + num(v.pend_fechado) + num(v.pend_abandonado) + num(v.pend_vazio);
-    r.pend_pct = num(v.imoveis_informados) > 0 ? Math.round(r.pend_total * 1000 / num(v.imoveis_informados)) / 10 : null;
+    // imóveis informados = total de imóveis + recusado + fechado + abandonado + vazio (calculado, não se digita)
+    r.informados = r.res_total + r.pend_total;
+    r.pend_pct = r.informados > 0 ? Math.round(r.pend_total * 1000 / r.informados) / 10 : null;
     r.insp_total = 0; r.trat_total = 0;
     TIPOS_DEP.forEach(function (t) { r.insp_total += num(v["insp_" + t]); r.trat_total += num(v["trat_" + t]); });
     r.sem_acao = r.insp_total - r.trat_total - num(v.eliminados) - num(v.vedados) - num(v.sem_necessidade);
@@ -995,10 +997,9 @@
       "</div></section>";
 
     html += '<section class="card"><h2>Resumo de pendência</h2><div class="grade-campos">' +
-      n("imoveis_informados", "Imóveis informados") + n("pend_recusado", "Recusado") + n("pend_fechado", "Fechado") +
-      n("pend_abandonado", "Abandonado") + n("pend_vazio", "Vazio") +
-      auto("oPendTotal", "Total") + auto("oPendPct", "% de pendência") +
-      "</div></section>";
+      n("pend_recusado", "Recusado") + n("pend_fechado", "Fechado") + n("pend_abandonado", "Abandonado") + n("pend_vazio", "Vazio") +
+      auto("oPendTotal", "Total") + auto("oPendPct", "% de pendência") + auto("oInformados", "Imóveis informados") +
+      '</div><p class="small muted" style="margin-top:8px">Imóveis informados é automático: total de imóveis + recusado + fechado + abandonado + vazio.</p></section>';
 
     html += '<div id="blocoTrat"' + (v.acao === "OVT" ? " hidden" : "") + ">"; // tratamento e depósitos: não entram na ovitrampa
     html += '<section class="card"><h2>Tratamento focal</h2><div class="grade-campos">' +
@@ -1050,7 +1051,8 @@
       $("#oPendTotal").textContent = c.pend_total; $("#oPendPct").textContent = fmtPct(c.pend_pct);
       $("#oInspTotal").textContent = c.insp_total; $("#oTratTotal").textContent = c.trat_total;
       var sa = $("#oSemAcao"); sa.textContent = c.sem_acao; sa.classList.toggle("auto--neg", c.sem_acao < 0);
-      $("#bInsp").textContent = c.res_total; $("#bInf").textContent = num(vv.imoveis_informados);
+      $("#oInformados").textContent = c.informados;
+      $("#bInsp").textContent = c.res_total; $("#bInf").textContent = c.informados;
     }
     atualizar();
     $("#fFad1").addEventListener("input", atualizar);
@@ -1321,6 +1323,7 @@
       }
       var sem = lerSemanaDados($("#secSemana"));
       var c = calcFad1(dados);
+      dados.imoveis_informados = c.informados; // o banco também calcula
       if (c.sem_acao < 0) {
         if (!(await confirmar("Conferir os depósitos", "<p><b>Sem ação</b> ficou negativo (" + c.sem_acao + "): tratados + eliminados + vedados + sem necessidade passam do total inspecionado.</p><p class='small muted'>Volte e confira, ou salve assim mesmo.</p>", "Salvar assim"))) return;
       }

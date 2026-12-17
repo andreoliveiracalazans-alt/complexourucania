@@ -78,7 +78,7 @@
     dia: { x: 58.5, w: 32 },
     col1: [
       ["R", 109.4, 33], ["C", 144.2, 33], ["TB", 178.4, 33], ["PE", 212.9, 33], ["O", 247.2, 33], ["TOTAL", 282.4, 34],
-      ["INFOR", 317.6, 33], ["FECH", 352.1, 33], ["ABAND", 386.6, 33], ["VAZIO", 420.2, 30], ["PTOTAL", 453.2, 32],
+      ["INFOR", 310.3, 15], ["RECUS", 325.8, 15], ["FECH", 352.1, 33], ["ABAND", 386.6, 33], ["VAZIO", 420.2, 30], ["PTOTAL", 453.2, 32],
       ["LARV", 487.3, 32], ["FOCAL", 521.7, 33], ["ALTER", 556.1, 32], ["INSP", 590.8, 33], ["FOCO", 624.3, 30], ["CAPA", 656.2, 30]
     ],
     quart: { x: 674.5, w: 109 },
@@ -92,6 +92,8 @@
     ],
     // coluna "SEM Necessidade" do modelo, dividida em "Sem necess." e "Sem ação"
     divSemNec: { x0: 740.38, x1: 784.78, meio: 762.58, topoCab: 226.85, fimCab: 249.29, fim: 383.95 },
+    // coluna "INFOR" do modelo, dividida em "INF" (imóveis informados) e "REC" (recusado)
+    divInfor: { x0: 302.57, x1: 333.53, meio: 318.05, topoCab: 68.54, fimCab: 81.62, fim: 214.25 },
     cab: {
       territorio: [108.5, 36.6, 152], nome: [87.5, 50.2, 175], cus: [308.5, 37.6, 56], estrato: [304, 50.2, 60],
       localidade: [423, 37.6, 212], subloc: [436, 50.2, 200], semana: [679, 38.6, 106]
@@ -105,7 +107,7 @@
     function q(k, x) { v[k] = x ? String(x) : (total ? "0" : ""); }
     q("R", s.res_residencia); q("C", s.res_comercio); q("TB", s.res_tb); q("O", s.res_outros);
     v.TOTAL = String(s.res_total || 0);
-    q("INFOR", s.imoveis_informados); q("FECH", s.pend_fechado); q("ABAND", s.pend_abandonado); q("VAZIO", s.pend_vazio);
+    q("INFOR", s.imoveis_informados); q("RECUS", s.pend_recusado); q("FECH", s.pend_fechado); q("ABAND", s.pend_abandonado); q("VAZIO", s.pend_vazio);
     v.PTOTAL = String(s.pend_total || 0);
     v.LARV = s.larv_qtd ? dec(s.larv_qtd) : (total ? "0" : "");
     v.INSP = String(s.res_total || 0);
@@ -130,9 +132,21 @@
     cab("Sem", meioD, 235.6); cab("ação", meioD, 243.6);
   }
 
+  // divide a coluna "INFOR" do PEBA em "INF" (informados) e "REC" (recusado), que o modelo não tem
+  function dividirInfor(L, pag, f) {
+    var H = PEBA.alt, d = PEBA.divInfor, preto = L.rgb(0, 0, 0);
+    pag.drawRectangle({ x: d.x0 + 0.3, y: H - d.fimCab + 0.2, width: d.x1 - d.x0 - 0.6, height: d.fimCab - d.topoCab - 0.4, color: L.rgb(1, 1, 1) });
+    pag.drawLine({ start: { x: d.meio, y: H - d.topoCab }, end: { x: d.meio, y: H - d.fim }, thickness: 0.72, color: preto });
+    var tam = 6.4, base = H - (d.topoCab + d.fimCab) / 2 - tam * 0.36;
+    [["INF", (d.x0 + d.meio) / 2], ["REC", (d.meio + d.x1) / 2]].forEach(function (x) {
+      pag.drawText(x[0], { x: x[1] - f.widthOfTextAtSize(x[0], tam) / 2, y: base, size: tam, font: f, color: preto });
+    });
+  }
+
   function desenharPeba(L, pag, f, fb, folha, tinta) {
     var H = PEBA.alt;
     dividirSemNecessidade(L, pag, f);
+    dividirInfor(L, pag, f);
     function esq(t, x, topo, larg, tam, fonte) {
       var a = ajustar(fonte || f, t, tam, larg, 5);
       if (a.t) pag.drawText(a.t, { x: x, y: H - topo - a.s * 0.36, size: a.s, font: fonte || f, color: tinta });
