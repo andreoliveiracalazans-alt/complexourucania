@@ -400,3 +400,12 @@ a.sub-tab.is-on{ color:#fff; }
 /* pergunta de sublocalidade/quarteirão antes de imprimir */
 .escolha-local{ border:1px solid var(--line); border-radius:12px; padding:8px 12px 4px; margin:12px 0 0; }
 .escolha-local legend{ font-weight:700; font-size:.88rem; padding:0 6px; }
+
+/* calendário epidemiológico na tela do dia */
+.cal-dia{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 14px;}
+.cal-dia__base{font-family:var(--font-mono, monospace);font-size:.74rem;color:var(--muted);margin-right:4px;}
+.cal-chip{font-size:.74rem;font-weight:700;padding:3px 9px;border-radius:999px;}
+.cal-chip--fer{background:#FEE2E2;color:#B91C1C;}
+.cal-chip--lir{background:#FEF9C3;color:#854D0E;}
+.cal-chip--ovt{background:#DBEAFE;color:#1D4ED8;}
+.cal-chip--svs{background:#DCFCE7;color:#166534;}

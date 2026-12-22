@@ -62,13 +62,14 @@
 
   /* ---------- Documentos: filtro por categoria + busca ---------- */
   var grid = document.getElementById("docGrid");
-  var cards = Array.from(grid.querySelectorAll(".doc-card"));
+  var cards = grid ? Array.from(grid.querySelectorAll(".doc-card")) : []; // páginas sem lista de documentos (calendário, cursos)
   var pills = Array.from(document.querySelectorAll(".pill"));
   var searchInput = document.getElementById("docSearch");
   var emptyMsg = document.getElementById("docEmpty");
   var activeFilter = "all";
 
   function applyFilters() {
+    if (!searchInput) return;
     var term = searchInput.value.trim().toLowerCase();
     var visible = 0;
     cards.forEach(function (card) {
@@ -79,7 +80,7 @@
       card.classList.toggle("is-hidden", !show);
       if (show) visible++;
     });
-    emptyMsg.hidden = visible > 0;
+    if (emptyMsg) emptyMsg.hidden = visible > 0;
   }
 
   pills.forEach(function (pill) {
@@ -94,7 +95,7 @@
       applyFilters();
     });
   });
-  searchInput.addEventListener("input", applyFilters);
+  if (searchInput) searchInput.addEventListener("input", applyFilters);
 
   /* ---------- Modal de pré-visualização PDF ---------- */
   var modal = document.getElementById("pdfModal");
@@ -135,16 +136,18 @@
     });
   });
 
-  modal.querySelectorAll("[data-close]").forEach(function (el) {
-    el.addEventListener("click", closeModal);
-  });
-
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && modal.classList.contains("is-open")) closeModal();
-  });
+  if (modal) {
+    modal.querySelectorAll("[data-close]").forEach(function (el) {
+      el.addEventListener("click", closeModal);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && modal.classList.contains("is-open")) closeModal();
+    });
+  }
 
   /* ---------- Voltar ao topo ---------- */
   var backToTop = document.getElementById("backToTop");
+  if (!backToTop) return;
   backToTop.hidden = false;
   function onScrollTop() {
     backToTop.classList.toggle("is-visible", window.scrollY > 560);

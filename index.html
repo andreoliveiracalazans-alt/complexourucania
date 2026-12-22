@@ -39,6 +39,9 @@
 .dias-mini .svs{border-color:#FDBA74;}
 .dias-mini .svs b{color:#FDBA74;}
 .dias-mini .hoje.svs b{color:#C2410C;}
+.dias-mini .fer{border-color:#F87171;background:rgba(248,113,113,.18);}
+.dias-mini .fer b{color:#FCA5A5;}
+.semana-painel__cal{display:flex;flex-direction:column;gap:4px;margin:-6px 0 16px;font-family:var(--font-mono);font-size:.74rem;color:#C8D6CF;}
 .prazos{display:flex;flex-direction:column;gap:10px;}
 .prazo{display:flex;gap:12px;align-items:center;font-size:.92rem;color:#DDE7E2;}
 .prazo i{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex-shrink:0;font-style:normal;font-family:var(--font-mono);font-weight:600;font-size:.72rem;}
@@ -186,6 +189,7 @@
       <div class="semana-painel__se" id="pSE">SE —</div>
       <div class="semana-painel__datas" id="pDatas">—</div>
       <div class="dias-mini" id="pDias"></div>
+      <div class="semana-painel__cal" id="pCal"></div>
       <div class="prazos">
         <div class="prazo"><i class="b">QUI</i><span><strong>SVS na Rua</strong> — <span id="pSvs">quinta-feira</span>. Lance o trabalho do dia.</span></div>
         <div class="prazo"><i class="a">SEX</i><span><strong>FAD-07 da semana</strong> — <span id="pFad">sexta-feira</span>. Sai sozinho da soma dos FAD-01.</span></div>
@@ -207,7 +211,7 @@
     </a>
     <a href="calendario.html" class="pnav">
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 2v4M16 2v4M3 10h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      Calendário 2026
+      Calendário 2027
     </a>
     <a href="cursos.html" class="pnav">
       <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -334,8 +338,8 @@
       </a>
       <a href="calendario.html" class="tool-card reveal">
         <div class="tool-card__icon" style="background:rgba(220,38,38,.1);"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" stroke="#DC2626" stroke-width="2" fill="none"/><path d="M8 2v4M16 2v4M3 10h18" stroke="#DC2626" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16" r="2" fill="#DC2626"/></svg></div>
-        <h3 class="tool-card__title">Calendário 2026</h3>
-        <p class="tool-card__desc">52 semanas epidemiológicas, rodadas LIRAa e ciclos de ovitrampa.</p>
+        <h3 class="tool-card__title">Calendário 2027</h3>
+        <p class="tool-card__desc">52 semanas epidemiológicas, ciclos de rotina, ovitrampa, visitas PE, LIRAa e feriados.</p>
         <span class="tool-card__arrow">Acessar →</span>
       </a>
       <a href="cursos.html" class="tool-card reveal">
@@ -379,7 +383,7 @@
     <div class="cap-stats reveal">
       <div class="cap-stat"><span class="cap-stat__num">15</span><span class="cap-stat__label">Clínicas da Família na AP 5.3</span></div>
       <div class="cap-stat"><span class="cap-stat__num">80%+</span><span class="cap-stat__label">Cobertura de saúde da família</span></div>
-      <div class="cap-stat"><span class="cap-stat__num">3</span><span class="cap-stat__label">Rodadas LIRAa em 2026</span></div>
+      <div class="cap-stat"><span class="cap-stat__num">3</span><span class="cap-stat__label">Rodadas LIRAa em 2027</span></div>
       <div class="cap-stat"><span class="cap-stat__num">3</span><span class="cap-stat__label">Unidades no Complexo Urucânia</span></div>
     </div>
   </div>
@@ -400,6 +404,7 @@
 
 <script src="js/docs-protegidos.js"></script>
 <script src="js/datas.js"></script>
+<script src="js/calendario-dados.js"></script>
 <script>
 (function () {
   "use strict";
@@ -435,12 +440,22 @@
   var html = "";
   for (var i = 0; i < 5; i++) {
     var d = D.soma(seg, i);
-    var cls = (D.iso(d) === D.iso(hoje) ? "hoje " : "") + (i === 3 ? "svs" : "");
-    html += '<div class="' + cls + '"><b>' + ["SEG", "TER", "QUA", "QUI", "SEX"][i] + "</b><span>" + d.getDate() + "</span></div>";
+    var fer = window.CalendarioEpi && window.CalendarioEpi.feriado(d);
+    var cls = (D.iso(d) === D.iso(hoje) ? "hoje " : "") + (i === 3 ? "svs " : "") + (fer ? "fer" : "");
+    html += '<div class="' + cls + '"' + (fer ? ' title="Feriado: ' + fer + '"' : "") + "><b>" + ["SEG", "TER", "QUA", "QUI", "SEX"][i] + "</b><span>" + d.getDate() + "</span></div>";
   }
   document.getElementById("pDias").innerHTML = html;
   document.getElementById("pSvs").textContent = (D.iso(qui) === D.iso(hoje) ? "hoje, " : "quinta, ") + D.dm(qui);
   document.getElementById("pFad").textContent = (D.iso(sex) === D.iso(hoje) ? "hoje, " : "sexta, ") + D.dm(sex);
+  /* Calendário epidemiológico: ciclo, mês OVT, visita PE, ovitrampa, LIRAa e feriados da semana */
+  if (window.CalendarioEpi) {
+    var ci = window.CalendarioEpi.info(seg), itens = [];
+    itens.push("Rotina: ciclo " + ci.ciclo + " · Ovitrampa/SESPAR/PC: " + ci.ovtNum + " · Visita PE: " + ci.pe);
+    if (ci.ovt) itens.push("Semana de " + (ci.ovt === "colocacao" ? "colocação" : "retirada") + " de ovitrampa");
+    if (ci.liraa) itens.push(ci.liraa.n + "º LIRAa: " + D.dm(ci.liraa.ini) + " a " + D.dm(ci.liraa.fim));
+    ci.feriados.forEach(function (f) { itens.push("Feriado: " + f.nome + " (" + D.dm(f.data) + ")"); });
+    document.getElementById("pCal").innerHTML = itens.map(function (t) { return "<span>" + t.replace(/[&<>]/g, "") + "</span>"; }).join("");
+  }
 })();
 </script>
 </body>

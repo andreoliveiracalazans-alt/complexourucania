@@ -407,7 +407,8 @@
     var tit = "MONITORAMENTO POR OVITRAMPA", tt = 12;
     texto(tit, x0 + (larg - ciclo - fb.widthOfTextAtSize(tit, tt)) / 2, topo - hT / 2 - tt * 0.36, tt, fb);
     texto("CICLO OVT:", x0 + larg - ciclo + 8, topo - hT / 2 - 3.5, 9.5, fb);
-    texto("/20____", x0 + larg - 48, topo - hT / 2 - 3.5, 9.5, fb);
+    if (grupo.ciclo) texto(grupo.ciclo, x0 + larg - ciclo + 70, topo - hT / 2 - 3.8, 11, fb, tinta);
+    else texto("/20____", x0 + larg - 48, topo - hT / 2 - 3.5, 9.5, fb);
     // agente e técnico de laboratório
     var y2 = topo - hT, h2 = 17, lab = 300;
     ret(x0, y2, larg, h2);

@@ -8,6 +8,7 @@
 
   var CFG = window.URUCANIA_CONFIG;
   var D = window.Datas;
+  var CAL = window.CalendarioEpi; // calendário epidemiológico oficial (js/calendario-dados.js)
   var sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, {
     auth: { persistSession: true, autoRefreshToken: true, storageKey: "urucania-auth" }
   });
@@ -573,8 +574,19 @@
   var CAMPOS_SEMANA = ["tp_pve", "codigo_pe", "visita_pe", "mes_ovt", "acao_principal", "acao_apoio", "nome_evento", "qt_notificacoes"];
   var EXP_OPCOES = [["1", "1,0"], ["0.5", "0,5"], ["0", "0,0"]];
   var MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-  // mês da semana = mês da quinta-feira (a semana epidemiológica fica no mês que tem a maior parte dela)
-  function mesDaSemana(seg) { return MESES[D.soma(D.segunda(seg), 3).getMonth()]; }
+  // mês da semana = mês da SE no calendário epidemiológico (o mês que tem a maior parte dos dias da SE)
+  function mesDaSemana(seg) { return CAL.info(D.segunda(seg)).mesNome; }
+  // Mês gravado na semana: vale sempre o do calendário epidemiológico (mês que tem a maior parte dos dias da SE).
+  function mesCalendario(sd) { return sd && sd.mes_ovt && sd.semana_inicio ? mesDaSemana(D.parse(sd.semana_inicio)) : (sd && sd.mes_ovt) || ""; }
+  // o que o calendário diz sobre um dia: ciclo, mês OVT/SESPAR/PC, visita PE, feriado, LIRAa, ovitrampa, SVS
+  function chipsCalendario(dia) {
+    var x = CAL.dia(dia), i = x.info, h = [];
+    if (x.feriado) h.push('<span class="cal-chip cal-chip--fer">Feriado: ' + esc(x.feriado) + "</span>");
+    if (x.liraa) h.push('<span class="cal-chip cal-chip--lir">' + x.liraa.n + "º LIRAa</span>");
+    if (i.ovt) h.push('<span class="cal-chip cal-chip--ovt">Semana de ' + (i.ovt === "colocacao" ? "colocação" : "retirada") + " de ovitrampa</span>");
+    if (x.svs) h.push('<span class="cal-chip cal-chip--svs">SVS na Rua</span>');
+    return '<div class="cal-dia"><span class="cal-dia__base">Rotina: ciclo ' + i.ciclo + " · Ovitrampa/SESPAR/PC: " + i.ovtNum + " · Visita PE: " + i.pe + "</span>" + h.join("") + "</div>";
+  }
   function fmtExp(v) { return v == null || v === "" ? "—" : Number(v).toFixed(1).replace(".", ","); }
 
   /* ---------- expediente do dia (programado / trabalhado / outros) ---------- */
@@ -676,7 +688,7 @@
   function resumoSemanaDados(sd) {
     var p = (sd.acoes || []).map(function (k) { return ACOES[k] || k; });
     if (sd.tp_pve) p.push("PVE " + sd.tp_pve);
-    if (sd.mes_ovt) p.push(sd.mes_ovt);
+    if (sd.mes_ovt) p.push(mesCalendario(sd));
     if (sd.nome_evento) p.push(sd.nome_evento);
     return p.length ? p.join(" · ") : "sem dados marcados";
   }
@@ -687,8 +699,10 @@
       '<summary><span class="semana-dados__tit"><b>Dados da semana</b> · SE ' + D.se(seg).se + " (" + D.dm(seg) + " a " + D.dm(D.soma(seg, 6)) + ")</span>" +
       (sd ? '<span class="small muted">' + esc(resumoSemanaDados(sd)) + ' · <span class="lnk">alterar</span></span>'
           : '<span class="small muted">Preencha só no primeiro lançamento da semana. Fica gravado e vale para todos os dias.</span>') + "</summary>" +
-      '<div class="semana-dados__corpo"><h3 class="sub" style="margin-top:0">PVE / Ovitrampa</h3><div class="grade-campos">' +
-      t("tp_pve", "TP de PVE", ' maxlength="30"') + t("codigo_pe", "Código (PE/PC/OVT)", ' maxlength="30"') +
+      '<div class="semana-dados__corpo">' +
+      (function () { var i = CAL.info(D.segunda(seg)); return '<p class="small muted" style="margin:0 0 10px">Pelo calendário, a SE ' + i.se + " é do mês de " + i.mesNome + ": rotina ciclo " + i.ciclo + " · Ovitrampa/SESPAR/PC " + i.ovtNum + " · visita PE " + i.pe + ".</p>"; })() +
+      '<h3 class="sub" style="margin-top:0">PVE / PE / PC</h3><div class="grade-campos">' +
+      t("tp_pve", "TP de PVE", ' maxlength="30"') + t("codigo_pe", "Código (PE/PC)", ' maxlength="30"') +
       t("visita_pe", "Visita (PE/PC)", ' maxlength="30"') +
       '<label class="campo"><span>Mês (OVT, SESPAR)</span><input class="inp inp--fixo" value="' + esc(mesDaSemana(seg)) + '" readonly tabindex="-1" aria-readonly="true" title="Automático: mês da semana. Não pode ser alterado."><small class="muted">Automático (mês da semana)</small></label>' +
       '</div><h3 class="sub">Tipo de ação</h3><div class="grade-campos">' +
@@ -779,6 +793,7 @@
     var subSel = esp ? ((acao && (acao.local || acao.bairro)) ? [acao.local, acao.bairro].filter(Boolean).join(" · ") : "SE " + se.se + "/" + se.ano)
                      : "SE " + se.se + "/" + se.ano + (dia.getDay() === 4 ? " · dia de SVS na Rua" : "");
     html += '<div class="filtros">' + seletorHtml("selDia", titSel, subSel) + seletorAgente("selAgente", agId) + "</div>";
+    html += chipsCalendario(dia);
 
     if (esp) {
       html += '<div class="card card--tight"><div class="card__head" style="margin:0"><div><b>Local:</b> ' + esc(acao && acao.local || "não informado") +
@@ -916,8 +931,10 @@
       if (!v.estrato && cl) v.estrato = cl.estrato;
       if (!v.bairro && cl) v.bairro = cl.sigla === "lourenco" ? "148" : "149";
       if (!v.territorio) v.territorio = ag.territorio;
+      v.ciclo = String(CAL.info(dia).ciclo); // ciclo de rotina pelo calendário epidemiológico
     }
     if (!reg || reg.semana == null) v.semana = D.se(dia).se;
+    var cicloManual = !!(reg && reg.ciclo && String(reg.ciclo) !== String(CAL.info(D.parse(reg.data)).ciclo));
     var dataIni = reg ? D.parse(reg.data) : dia;
     var semIni = D.segunda(dataIni);
     var semDados = await carregarSemanaDados(ag.id, semIni);
@@ -1217,10 +1234,14 @@
       if (modalidade() === "OVT" && travarExpOvt($("#secExp"), true)) expMudou = true;
       atualizarMesOvt();
       if (!seManual) $('#fFad1 [data-t="semana"]').value = D.se(nd).se;
+      var cc = $('#fFad1 [data-t="ciclo"]');
+      if (cc && !cicloManual) cc.value = CAL.info(nd).ciclo;
       var h1 = $(".pg-head h1");
       if (h1) h1.textContent = (reg ? "Editar lançamento" : "Novo lançamento") + " · " + D.DIAS_CURTOS[nd.getDay()] + " " + D.dma(nd);
       this.classList.toggle("inp--erro", tipoLanc === "svs" && nd.getDay() !== 4);
     });
+    var campoCiclo = $('#fFad1 [data-t="ciclo"]');
+    if (campoCiclo) campoCiclo.addEventListener("input", function () { cicloManual = true; });
     var voltar = async function () {
       if (!(await confirmarSaida())) return;
       GUARDA = null;
@@ -1666,7 +1687,7 @@
   function cabSemanaAgente(regsAg, sd) {
     function col(k) { return unicos(regsAg.map(function (r) { return r[k]; })); }
     if (sd) return {
-      acoes: sd.acoes || [], tp_pve: sd.tp_pve, codigo_pe: sd.codigo_pe, visita_pe: sd.visita_pe, mes_ovt: sd.mes_ovt,
+      acoes: sd.acoes || [], tp_pve: sd.tp_pve, codigo_pe: sd.codigo_pe, visita_pe: sd.visita_pe, mes_ovt: mesCalendario(sd),
       acao_principal: sd.acao_principal, acao_apoio: sd.acao_apoio, nome_evento: sd.nome_evento, qt: num(sd.qt_notificacoes)
     };
     return {
@@ -1909,7 +1930,10 @@
     ovt.filter(function (r) { return r.procedimento === "retirada"; }).sort(ordenar).forEach(function (r) {
       var ag = agDe(r.agente_id), mat = ag.matricula_exibicao || ag.matricula || "";
       var k = r.agente_id + "|" + (normPaleta(r.paleta) || r.id);
-      if (!porEnd[k]) { porEnd[k] = { agente: (mat ? mat + " / " : "") + ag.nome, nome: ag.nome, linhas: [] }; ordem.push(k); }
+      if (!porEnd[k]) {
+        var ci = CAL.info(r.ovt_colocacao || r.ovt_retirada || r.data); // ciclo OVT = nº do mês no calendário epidemiológico
+        porEnd[k] = { agente: (mat ? mat + " / " : "") + ag.nome, nome: ag.nome, ciclo: ci.ovtNum + "/" + ci.ano, linhas: [] }; ordem.push(k);
+      }
       porEnd[k].linhas.push({
         codigo: r.paleta || "", ra: r.ra || "19", bairro: r.bairro || "", subloc: r.localidade || "", estrato: r.estrato || "", cus: r.cus || "",
         territorio: r.territorio || "", colocacao: r.ovt_colocacao ? D.dma(r.ovt_colocacao) : "", status: r.ovt_status || "",
@@ -2318,7 +2342,7 @@
   async function telaEquipe(p) {
     var aba = p.get("aba") || "agentes";
     var subs = [{ id: "agentes", txt: "Agentes" }];
-    if (isAdmin()) subs.push({ id: "usuarios", txt: "Supervisores e usuários" }, { id: "clinicas", txt: "Clínicas" }, { id: "indicadores", txt: "Campos extras do SVS" }, { id: "backup", txt: "Backup" });
+    if (isAdmin()) subs.push({ id: "usuarios", txt: "Supervisores e usuários" }, { id: "clinicas", txt: "Clínicas" }, { id: "indicadores", txt: "Campos extras do SVS" }, { id: "documentos", txt: "Documentos" }, { id: "backup", txt: "Backup" });
     if (!subs.some(function (s) { return s.id === aba; })) aba = "agentes";
     var html = cabecalho(isAdmin() ? "Administração" : "Supervisor", isAdmin() ? "Menu do administrador" : "Minha equipe",
       isAdmin() ? "Cadastre supervisores, vincule às clínicas, gerencie agentes, logins e os campos extras do SVS na Rua." : "Agentes das clínicas sob sua supervisão: cadastro, login e senha.");
@@ -2329,7 +2353,74 @@
     else if (aba === "usuarios") await subUsuarios();
     else if (aba === "clinicas") subClinicas();
     else if (aba === "indicadores") subIndicadores();
+    else if (aba === "documentos") await subDocumentos();
     else if (aba === "backup") await subBackup();
+  }
+
+  /* ---- Documentos da área protegida (só administrador) ---- */
+  // documentos que as páginas das unidades mostram (Visualizar / Baixar)
+  var DOCS_SITE = [
+    ["calendario-epidemiologico-2027.pdf", "Calendário Epidemiológico 2027"], ["calendario-epidemiologico-2026.pdf", "Calendário Epidemiológico 2026"],
+    ["fad-01-producao-diaria.pdf", "FAD-01 · Produção diária (modelo usado na impressão)"], ["fad-07-resumo-semanal.pdf", "FAD-07 · Resumo semanal (modelo usado na impressão)"],
+    ["peba-controle-semanal.pdf", "PEBA · Controle semanal (modelo usado na impressão)"], ["fad07-lenice-maria.pdf", "FAD-07 · CF Lenice"],
+    ["fad02-controle-aedes.pdf", "FAD-02 · Controle do Aedes"], ["boletim-liraa.pdf", "Boletim do LIRAa"],
+    ["boletim-reconhecimento-geografico.pdf", "Boletim de reconhecimento geográfico"], ["edl-boletim-larvicida.pdf", "EDL · Boletim de larvicida"],
+    ["edl-glaucio-monteiro-vasco.pdf", "EDL · Gláucio Monteiro Vasco"], ["edl-hipolito-carlos.pdf", "EDL · Hipólito Carlos"],
+    ["relatorio-tecnico-arboviroses.pdf", "Relatório técnico de arboviroses"], ["requerimento-ferias.pdf", "Requerimento de férias"],
+    ["requerimento-licenca-especial.pdf", "Requerimento de licença especial"], ["anexo-ii-declaracao-permanencia.pdf", "Anexo II · Declaração de permanência"],
+    ["ficha-descritiva-2026.pdf", "Ficha descritiva 2026"], ["complexo-urucania-planilha.xlsx", "Planilha do Complexo Urucânia"]
+  ];
+  function nomeArquivoSeguro(n) {
+    var ext = (String(n).match(/\.[a-z0-9]{2,5}$/i) || [""])[0].toLowerCase();
+    var base = String(n).slice(0, String(n).length - ext.length).normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+    return (base || "documento") + ext;
+  }
+  async function subDocumentos() {
+    var r = await sb.storage.from("documentos").list("", { limit: 1000, sortBy: { column: "name", order: "asc" } });
+    if (r.error) { $("#sub").innerHTML = aviso("alerta", "Não consegui listar os documentos: " + esc(traduz(r.error))); return; }
+    var noBanco = {};
+    (r.data || []).forEach(function (o) { if (o.id) noBanco[o.name] = o; });
+    var conhecidos = DOCS_SITE.map(function (d) { return d[0]; });
+    var faltando = DOCS_SITE.filter(function (d) { return !noBanco[d[0]]; });
+    var linha = function (nome, titulo) {
+      var o = noBanco[nome];
+      return '<div class="item"><div class="item__info"><b>' + esc(titulo || nome) + "</b><span>" + esc(nome) +
+        (o ? " · " + tamanhoArquivo((o.metadata && o.metadata.size) || 0) + (o.updated_at ? " · " + esc(new Date(o.updated_at).toLocaleDateString("pt-BR")) : "") : "") + "</span></div>" +
+        '<div class="item__acoes">' + (o ? '<span class="badge badge--conferido">enviado</span>' : '<span class="badge badge--pendente">falta enviar</span>') +
+        '<button class="mini-btn" type="button" data-enviar="' + esc(nome) + '">' + (o ? "Substituir" : "Enviar") + "</button></div></div>";
+    };
+    var extras = Object.keys(noBanco).filter(function (n) { return conhecidos.indexOf(n) < 0; });
+    $("#sub").innerHTML =
+      (faltando.length ? aviso("alerta", "<b>Falta enviar " + faltando.length + (faltando.length > 1 ? " documentos" : " documento") + ":</b> " +
+        esc(faltando.map(function (d) { return d[1]; }).join(", ")) + ". Toque em <b>Enviar</b> e escolha o arquivo no celular.") : "") +
+      '<div class="card"><h2>Documentos da área protegida</h2>' +
+      '<p class="small muted" style="margin:4px 0 10px">São os arquivos que aparecem em Visualizar e Baixar nas páginas das unidades, só para quem entrou no sistema. Os modelos do FAD-01, FAD-07 e PEBA também são usados na impressão: só substitua por outro do mesmo formulário.</p>' +
+      '<div class="lista">' + DOCS_SITE.map(function (d) { return linha(d[0], d[1]); }).join("") + extras.map(function (n) { return linha(n, n); }).join("") + "</div>" +
+      '<div style="margin-top:14px"><button class="btn btn--ghost" type="button" data-enviar="">+ Enviar outro documento</button></div></div>' +
+      '<input type="file" id="docArquivo" hidden>';
+    $$("#sub [data-enviar]").forEach(function (b) { b.addEventListener("click", function () { enviarDocumento(b.dataset.enviar, !!noBanco[b.dataset.enviar]); }); });
+  }
+  function enviarDocumento(nomeFixo, existe) {
+    var inp = $("#docArquivo");
+    inp.value = "";
+    inp.accept = nomeFixo ? (nomeFixo.slice(nomeFixo.lastIndexOf(".")) || "") : ".pdf,.xlsx,.xls,.docx,.doc";
+    inp.onchange = async function () {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      if (f.size > 20 * 1048576) { toast("Arquivo grande demais (máximo 20 MB).", "erro"); return; }
+      var nome = nomeFixo || nomeArquivoSeguro(f.name);
+      var extEsperada = nomeFixo ? nomeFixo.slice(nomeFixo.lastIndexOf(".")).toLowerCase() : "";
+      if (extEsperada && !f.name.toLowerCase().endsWith(extEsperada)) { toast("Escolha um arquivo " + extEsperada.toUpperCase().slice(1) + ".", "erro"); return; }
+      if (existe && !(await confirmar("Substituir documento?", "<p>O arquivo <b>" + esc(nome) + "</b> que está no sistema será trocado por <b>" + esc(f.name) + "</b>.</p>", "Substituir"))) return;
+      toast("Enviando " + f.name + "…");
+      var tipo = f.type || (nome.endsWith(".pdf") ? "application/pdf" : "application/octet-stream");
+      var up = await sb.storage.from("documentos").upload(nome, f, { upsert: true, contentType: tipo, cacheControl: "300" });
+      if (up.error) { toast("Não consegui enviar: " + traduz(up.error), "erro"); return; }
+      toast("Documento enviado: " + nome, "ok");
+      subDocumentos();
+    };
+    inp.click();
   }
 
   /* ---- Backup (só administrador) ---- */
