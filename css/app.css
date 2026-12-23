@@ -409,3 +409,13 @@ a.sub-tab.is-on{ color:#fff; }
 .cal-chip--lir{background:#FEF9C3;color:#854D0E;}
 .cal-chip--ovt{background:#DBEAFE;color:#1D4ED8;}
 .cal-chip--svs{background:#DCFCE7;color:#166534;}
+
+/* descrição do "Outros" do expediente (sai em Observações no PEBA) */
+.exp-outros{ margin-top:10px; padding:12px; border:1px dashed var(--line); border-radius:12px; background:var(--paper-rai, #fbfaf6); }
+.exp-outros[hidden], .exp-outros [hidden]{ display:none !important; }
+.exp-outros__tit{ margin:0 0 8px; font-size:.92rem; }
+.exp-outros__modo{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+.exp-radio{ display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border:1.5px solid var(--line); border-radius:999px; font-size:.88rem; cursor:pointer; background:#fff; }
+.exp-radio:has(input:checked){ border-color:#1f3a30; background:#eaf3ee; font-weight:600; }
+.exp-outros textarea.exp-obs{ resize:vertical; min-height:52px; }
+.exp-cont{ display:block; text-align:right; font-size:.75rem; margin-top:2px; }

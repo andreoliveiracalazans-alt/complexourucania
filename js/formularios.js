@@ -84,6 +84,8 @@
     quart: { x: 674.5, w: 109 },
     // absenteísmo: PROG, TRAB, outros e TOTAL (= outros)
     col3: [["prog", 108.7, 32], ["trab", 143.2, 32], ["outros", 452.0, 31], ["total", 486.5, 31]],
+    // OBSERVAÇÕES do absenteísmo (linhas de 22,6 pt): descrição do "Outros"
+    obs: { x: 502.8, w: 282.2, alt: 22.6 },
     col2: [
       ["iA1", 109.4, 33], ["iA2", 144.2, 33], ["iB", 178.4, 33], ["iC", 212.9, 33], ["iD1", 247.2, 33], ["iD2", 282.4, 34],
       ["iE", 317.6, 33], ["iTot", 352.1, 33], ["tA1", 386.6, 33], ["tA2", 420.2, 30], ["tB", 453.2, 32], ["tC", 487.3, 32],
@@ -189,6 +191,50 @@
     }
     linhasExp.forEach(function (e, i) { linhaExp(e, PEBA.linhas3[i], f); });
     linhaExp(ex.total, PEBA.total3, fb);
+
+    // OBSERVAÇÕES: o que foi o "Outros" de cada dia (sábado e domingo juntos na linha EXTRA)
+    var obsDe = function (d, pre) { return d && d.obs ? d.obs.map(function (t) { return pre + t; }) : []; };
+    var obsLinhas = [0, 1, 2, 3, 4].map(function (i) { return obsDe(ex.dias[i], ""); });
+    obsLinhas.push(obsDe(ex.dias[5], "Sáb ").concat(obsDe(ex.dias[6], "Dom ")));
+    obsLinhas.forEach(function (itens, i) { desenharObs(pag, f, itens, PEBA.linhas3[i], H, tinta); });
+  }
+
+  // Escreve as descrições numa célula de Observações: cada item começa numa linha e quebra por palavras.
+  // Começa em 7 pt e diminui até caber (2 linhas; 3 linhas a partir de 6 pt); se ainda não couber, corta com "…".
+  function quebrarObs(fonte, itens, s, larg) {
+    var linhas = [];
+    itens.forEach(function (item) {
+      var atual = "";
+      txt(item).split(" ").forEach(function (p) {
+        var tenta = atual ? atual + " " + p : p;
+        if (!atual || fonte.widthOfTextAtSize(tenta, s) <= larg) atual = tenta;
+        else { linhas.push(atual); atual = p; }
+      });
+      if (atual) linhas.push(atual);
+    });
+    return linhas;
+  }
+  function desenharObs(pag, fonte, itens, centro, H, tinta) {
+    if (!itens || !itens.length) return;
+    var larg = PEBA.obs.w - 6, s = 7, linhas, max;
+    for (; s >= 5; s -= 0.25) {
+      max = s <= 6 ? 3 : 2;
+      linhas = quebrarObs(fonte, itens, s, larg);
+      if (linhas.length <= max && linhas.every(function (l) { return fonte.widthOfTextAtSize(l, s) <= larg; })) break;
+    }
+    if (s < 5) {
+      s = 5; max = 3; linhas = quebrarObs(fonte, itens, s, larg);
+      if (linhas.length > max) { linhas = linhas.slice(0, max); linhas[max - 1] += "…"; }
+      linhas = linhas.map(function (l) {
+        if (fonte.widthOfTextAtSize(l, s) <= larg) return l;
+        while (l.length > 1 && fonte.widthOfTextAtSize(l + "…", s) > larg) l = l.slice(0, -1);
+        return l + "…";
+      });
+    }
+    var gap = s * 1.15, meio = H - centro, topo = meio + (linhas.length * gap) / 2;
+    linhas.forEach(function (l, k) {
+      pag.drawText(l, { x: PEBA.obs.x + 3, y: topo - gap * k - gap * 0.78, size: s, font: fonte, color: tinta });
+    });
   }
 
   /* ================================================================

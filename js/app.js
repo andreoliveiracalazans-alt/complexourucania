@@ -598,7 +598,55 @@
     }
     return '<div class="grade-campos grade-exp">' + s("programado", "Programado") + s("trabalhado", "Trabalhado") + s("outros", "Outros") +
       '<div class="campo"><span>Total (= Outros)</span><output class="auto" data-exp-total>' + fmtExp(e && e.outros) + "</output></div></div>" +
+      htmlOutrosObs(e) +
       '<div class="exp-aviso" data-exp-aviso aria-live="polite"></div>';
+  }
+  // Descrição do "Outros" (sai em OBSERVAÇÕES no PEBA). 1,0 inteiro ou 0,5: uma descrição de até 100 caracteres
+  // (2 linhas na folha). 1,0 dividido em 2 × 0,5: duas descrições de até 55 caracteres (1 linha cada).
+  var OBS_INTEIRO = 100, OBS_METADE = 55, expSeq = 0;
+  function htmlOutrosObs(e) {
+    e = e || {};
+    var div = !!e.outros_dividido, nome = "expDiv" + (++expSeq);
+    var inteiro = div ? "" : (e.outros_obs1 || ""), m1 = div ? (e.outros_obs1 || "") : "", m2 = div ? (e.outros_obs2 || "") : "";
+    function campo(chave, rot, max, valor, area) {
+      return '<label class="campo campo--largo" data-exp-obs-campo="' + chave + '"><span data-exp-obs-rot>' + rot + "</span>" +
+        (area ? '<textarea class="inp exp-obs" rows="2" data-exp-obs="' + chave + '" maxlength="' + max + '" placeholder="Ex.: reunião na CAP 5.3 sobre o LIRAa">' + esc(valor) + "</textarea>"
+              : '<input class="inp exp-obs" data-exp-obs="' + chave + '" maxlength="' + max + '" value="' + esc(valor) + '" placeholder="' + (chave === "m1" ? "Ex.: reunião na clínica" : "Ex.: curso EAD") + '">') +
+        '<small class="muted exp-cont" data-exp-cont="' + chave + '">' + valor.length + "/" + max + "</small></label>";
+    }
+    return '<div class="exp-outros" data-exp-outros hidden>' +
+      '<p class="exp-outros__tit">O que foi o <b>Outros</b>? <span class="small muted">Opcional · sai em Observações no PEBA</span></p>' +
+      '<div class="exp-outros__modo" data-exp-modo role="radiogroup" aria-label="Como descrever o Outros 1,0">' +
+        '<label class="exp-radio"><input type="radio" name="' + nome + '" value="0" data-exp-div' + (div ? "" : " checked") + "> 1,0 inteiro</label>" +
+        '<label class="exp-radio"><input type="radio" name="' + nome + '" value="1" data-exp-div' + (div ? " checked" : "") + "> Dividir em 2 × 0,5</label></div>" +
+      '<div class="grade-campos">' + campo("inteiro", "O que foi feito", OBS_INTEIRO, inteiro, true) +
+      campo("m1", "1º 0,5 · o que foi feito", OBS_METADE, m1) + campo("m2", "2º 0,5 · o que foi feito", OBS_METADE, m2) + "</div></div>";
+  }
+  function atualizarOutros(raiz, origem) {
+    var box = raiz.querySelector("[data-exp-outros]"), o = raiz.querySelector('[data-exp="outros"]');
+    if (!box || !o) return;
+    var v = o.value, mostra = (v === "0.5" || v === "1") && !raiz.dataset.ovt;
+    box.hidden = !mostra;
+    if (!mostra) return;
+    var chk = box.querySelector("[data-exp-div]:checked"), div = v === "1" && !!chk && chk.value === "1";
+    var campo = function (k) { return box.querySelector('[data-exp-obs-campo="' + k + '"]'); };
+    var el = function (k) { return box.querySelector('[data-exp-obs="' + k + '"]'); };
+    box.querySelector("[data-exp-modo]").hidden = v !== "1";
+    campo("inteiro").hidden = div; campo("m1").hidden = !div; campo("m2").hidden = !div;
+    campo("inteiro").querySelector("[data-exp-obs-rot]").textContent = "O que foi feito no " + (v === "1" ? "1,0" : "0,5");
+    // ao trocar o modo, aproveita o que já foi escrito quando couber
+    if (origem === "div") {
+      if (div && !el("m1").value && !el("m2").value && el("inteiro").value.length <= OBS_METADE) el("m1").value = el("inteiro").value;
+      if (!div && !el("inteiro").value) {
+        var junto = [el("m1").value.trim(), el("m2").value.trim()].filter(Boolean).join(" / ");
+        if (junto.length <= OBS_INTEIRO) el("inteiro").value = junto;
+      }
+      ["inteiro", "m1", "m2"].forEach(function (k) { contarObs(box, k); });
+    }
+  }
+  function contarObs(box, k) {
+    var el = box.querySelector('[data-exp-obs="' + k + '"]'), c = box.querySelector('[data-exp-cont="' + k + '"]');
+    if (el && c) c.textContent = el.value.length + "/" + el.maxLength;
   }
   // Regra: Programado = Trabalhado + Outros. Programado 0,0 → Trabalhado e Outros 0,0.
   function checarExpediente(e) {
@@ -624,6 +672,7 @@
       else if (o.value !== "" && t.value === "" && valido(P - Number(o.value))) t.value = String(P - Number(o.value));
     }
     var e = lerExpediente(raiz), msg = checarExpediente(e);
+    atualizarOutros(raiz);
     var out = raiz.querySelector("[data-exp-total]");
     if (out) out.textContent = fmtExp(o.value === "" ? null : o.value);
     [t, o].forEach(function (el) { el.classList.toggle("sel--erro", !!msg); });
@@ -642,6 +691,14 @@
       o[k] = x === "" ? null : Number(x);
       if (x === "") o.completo = false; else o.vazio = false;
     });
+    o.outros_dividido = false; o.outros_obs1 = null; o.outros_obs2 = null;
+    var box = raiz.querySelector("[data-exp-outros]");
+    if (box && !raiz.dataset.ovt && (o.outros === 0.5 || o.outros === 1)) {
+      var val = function (k) { var el = box.querySelector('[data-exp-obs="' + k + '"]'); return (el ? el.value.replace(/\s+/g, " ").trim() : "") || null; };
+      var chk = box.querySelector("[data-exp-div]:checked");
+      if (o.outros === 1 && chk && chk.value === "1") { o.outros_dividido = true; o.outros_obs1 = val("m1"); o.outros_obs2 = val("m2"); }
+      else o.outros_obs1 = val("inteiro");
+    }
     return o;
   }
   // Dia de ovitrampa: Programado 1,0 · Trabalhado 1,0 · Outros 0,0, sem poder mudar.
@@ -668,17 +725,31 @@
   function ligarExpediente(raiz) {
     raiz.addEventListener("change", function (ev) {
       if (ev.target.dataset && ev.target.dataset.exp) atualizarExpediente(raiz, ev.target.dataset.exp);
+      else if (ev.target.hasAttribute && ev.target.hasAttribute("data-exp-div")) atualizarOutros(raiz, "div");
+    });
+    raiz.addEventListener("input", function (ev) {
+      var k = ev.target.dataset && ev.target.dataset.expObs;
+      if (k) contarObs(raiz.querySelector("[data-exp-outros]"), k);
     });
     atualizarExpediente(raiz);
   }
+  // linhas da descrição do Outros, como saem em Observações no PEBA
+  function linhasObsOutros(e) {
+    if (!e || !(Number(e.outros) > 0)) return [];
+    if (e.outros_dividido) return [["1º 0,5", e.outros_obs1], ["2º 0,5", e.outros_obs2]].filter(function (x) { return x[1]; }).map(function (x) { return x[0] + " – " + x[1]; });
+    return e.outros_obs1 ? [fmtExp(e.outros) + " – " + e.outros_obs1] : [];
+  }
   function textoExpediente(e) {
-    return "Programado " + fmtExp(e.programado) + " · Trabalhado " + fmtExp(e.trabalhado) + " · Outros " + fmtExp(e.outros) + " · Total " + fmtExp(e.outros);
+    var obs = linhasObsOutros(e);
+    return "Programado " + fmtExp(e.programado) + " · Trabalhado " + fmtExp(e.trabalhado) + " · Outros " + fmtExp(e.outros) + " · Total " + fmtExp(e.outros) +
+      (obs.length ? " · " + obs.map(esc).join(" · ") : "");
   }
   async function carregarExpediente(agId, dataIso) {
     return q(sb.from("expediente_dias").select("*").eq("agente_id", agId).eq("data", dataIso).maybeSingle());
   }
   async function salvarExpediente(agId, dataIso, e) {
-    return rpc("expediente_salvar", { p_agente: agId, p_data: dataIso, p_programado: e.programado, p_trabalhado: e.trabalhado, p_outros: e.outros });
+    return rpc("expediente_salvar", { p_agente: agId, p_data: dataIso, p_programado: e.programado, p_trabalhado: e.trabalhado, p_outros: e.outros,
+      p_outros_dividido: !!e.outros_dividido, p_outros_obs1: e.outros_obs1 || null, p_outros_obs2: e.outros_obs2 || null });
   }
 
   /* ---------- dados da semana (preenchidos no primeiro lançamento da semana) ---------- */
@@ -1698,17 +1769,27 @@
   }
 
   // Expediente: índice 0 = segunda … 6 = domingo; soma quando é a folha da clínica.
-  function expedienteSemana(exp, seg) {
+  // comNome: folha da unidade (vários agentes) — a descrição do Outros sai com o primeiro nome do agente
+  function expedienteSemana(exp, seg, comNome) {
     var dias = [null, null, null, null, null, null, null], tot = null;
-    (exp || []).forEach(function (e) {
+    (exp || []).slice().sort(function (a, b) {
+      var na = comNome ? ((agente(a.agente_id) || {}).nome || "") : "", nb = comNome ? ((agente(b.agente_id) || {}).nome || "") : "";
+      return na.localeCompare(nb, "pt-BR");
+    }).forEach(function (e) {
       var i = Math.round((D.parse(e.data) - seg) / 86400000);
       if (i < 0 || i > 6) return;
-      var d = dias[i] || (dias[i] = { prog: 0, trab: 0, outros: 0 });
+      var d = dias[i] || (dias[i] = { prog: 0, trab: 0, outros: 0, obs: [] });
       tot = tot || { prog: 0, trab: 0, outros: 0 };
       [["prog", "programado"], ["trab", "trabalhado"], ["outros", "outros"]].forEach(function (k) {
         var x = e[k[1]] == null ? 0 : Number(e[k[1]]);
         d[k[0]] += x; tot[k[0]] += x;
       });
+      var obs = linhasObsOutros(e);
+      if (obs.length && comNome) {
+        var nome = ((agente(e.agente_id) || {}).nome || "").split(" ")[0];
+        if (nome) obs = obs.map(function (t) { return nome + ": " + t; });
+      }
+      d.obs = d.obs.concat(obs);
     });
     return { dias: dias, total: tot };
   }
@@ -1853,7 +1934,7 @@
         nomePeba: ag ? ag.nome + (mat ? " · Mat. " + mat : "") : (cl ? cl.nome_curto + " · todos os agentes" : "")
       },
       tot: somaForm(regs),
-      expediente: expedienteSemana(!o.trabalho || o.trabalho === "semana" ? expedienteComOvt(o.exp, regs) : o.exp, seg),
+      expediente: expedienteSemana(!o.trabalho || o.trabalho === "semana" ? expedienteComOvt(o.exp, regs) : o.exp, seg, !o.ag),
       larvicidas: larvicidas,
       dias: dias,
       quartConclTotal: nConc ? (nConc === 1 ? "1 quarteirão" : nConc + " quarteirões") : "",
@@ -1885,7 +1966,7 @@
       var k = e.agente_id + "|" + e.data;
       if (!ovt[k]) return e;
       var x = ovt[k]; delete ovt[k];
-      return Object.assign({}, e, EXP_OVT);
+      return Object.assign({}, e, EXP_OVT, { outros_dividido: false, outros_obs1: null, outros_obs2: null });
     });
     Object.keys(ovt).forEach(function (k) { lista.push(Object.assign({}, ovt[k], EXP_OVT)); });
     return lista;
