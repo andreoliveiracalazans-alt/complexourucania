@@ -156,6 +156,8 @@
     dia: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 2v4M16 2v4M3 10h18M8 14h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     fad: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     rua: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="9.5" r="2.5" stroke="currentColor" stroke-width="2" fill="none"/></svg>',
+    relat: '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><path d="M14 3v5h5M9 12h7M9 16h7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+    sol: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
     edl: '<svg viewBox="0 0 24 24"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z" stroke="currentColor" stroke-width="2" fill="none"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
     pve: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>',
     soma: '<svg viewBox="0 0 24 24"><path d="M18 5H7l6 7-6 7h11" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -268,13 +270,21 @@
     if (S.agente || isGestor()) lista.push({ id: "fad1", txt: "FAD-01 diário", ico: ICO.dia });
     if (S.agente || isGestor()) {
       lista.push({ id: "svs", txt: "SVS na Rua", ico: ICO.rua });
+      lista.push({ id: "rta", txt: "Relatório técnico", ico: ICO.relat });
     }
     if (isGestor()) lista.push({ id: "consolidado", txt: "Consolidado", ico: ICO.soma });
     if (isGestor()) lista.push({ id: "svs-consolidado", txt: "Consolidado SVS", ico: ICO.grafico });
     if (isGestor()) lista.push({ id: "equipe", txt: isAdmin() ? "Admin" : "Equipe", ico: ICO.equipe });
+    if (podeFerias()) lista.push({ id: "ferias", txt: "Férias", ico: ICO.sol });
     return lista;
   }
   function rotaPadrao() { return isGestor() ? "consolidado" : "fad1"; }
+  // matrícula "MS" = servidor do Ministério da Saúde: não usa o requerimento de férias do Município
+  function ehMatriculaMS() {
+    var m = S.agente ? (S.agente.matricula_exibicao || S.agente.matricula) : "";
+    return /ms/i.test(m || "") || /ms/i.test((S.perfil && S.perfil.matricula) || "");
+  }
+  function podeFerias() { return !!S.perfil && !ehMatriculaMS(); }
 
   function desenharAbas(atual) {
     var lista = abas();
@@ -304,6 +314,7 @@
       else if (nome === "consolidado") await telaConsolidado(r.p);
       else if (/^(svs|edl|pve)-consolidado$/.test(nome)) await telaAcaoConsolidado(r.p, nome.split("-")[0]);
       else if (nome === "equipe") await telaEquipe(r.p);
+      else if (nome === "ferias") await telaFerias(r.p);
       else $("#view").innerHTML = '<div class="vazio-box">Seu usuário ainda não tem acesso a nenhuma tela. Fale com o administrador.</div>';
     } catch (e) {
       console.error(e);
@@ -550,6 +561,7 @@
   }
   function normPaleta(t) { var d = String(t == null ? "" : t).replace(/\D/g, ""); return d ? "O" + d : ""; }
   function tituloLanc(l) {
+    if (l.acao_tipo === "rta" && l.relatorio) return "Relatório · " + (eventoRelatorio(l.relatorio) || "atendimento") + (l.relatorio.endereco ? " · " + l.relatorio.endereco : "");
     if (l.acao === "OVT") return "Ovitrampa · paleta " + (l.paleta || "?") + (l.procedimento ? " · " + PROCED[l.procedimento] : "");
     var partes = [ACOES_CURTO[l.acao] || "", l.quarteirao ? "Quarteirão " + l.quarteirao : ""].filter(Boolean);
     return partes.length ? partes.join(" · ") : "Lançamento";
@@ -812,8 +824,27 @@
     edl: { nome: "EDL", curto: "EDL", meu: "Minha ação de EDL",
       desc: "Lance aqui o trabalho feito na ação de EDL, em qualquer dia." },
     pve: { nome: "PVE (armadilha)", curto: "PVE", meu: "Minha ação de PVE (armadilha)",
-      desc: "Lance aqui o trabalho feito na ação de PVE (armadilha), em qualquer dia." }
+      desc: "Lance aqui o trabalho feito na ação de PVE (armadilha), em qualquer dia." },
+    rta: { nome: "Relatório técnico", curto: "Relatório", meu: "Meus relatórios técnicos",
+      desc: "Relatório Técnico de Vigilância Ambiental em Saúde – Arboviroses: preencha sempre que for pedido um atendimento (bloqueio, 1746, PE ou outros). A produção entra na soma do dia, como no SVS na Rua." }
   };
+  // Relatório técnico: origem do atendimento e tamanho de cada campo (o que cabe no documento impresso)
+  var ORIGENS_RTA = [["bloqueio", "Bloqueio"], ["1746", "1746"], ["pe", "PE"], ["outros", "Outros"]];
+  var ORIGEM_NOME = { bloqueio: "Bloqueio", "1746": "1746", pe: "PE", outros: "Outros" };
+  var LIM_RTA = { origem: 70, sinan: 15, chamado: 20, imovel: 120, endereco: 150, responsavel: 100, descricao: 600, problemas: 600, recomendacoes: 700, observacoes: 350 };
+  var MAX_FOTOS = 4;
+  // versão curta para a célula "Nome do evento" do FAD-07: "Relatório · Bloqueio/1746 · Sinan 1234567"
+  function eventoCurto(regs) {
+    var rel = regs.length === 1 ? (regs[0].relatorio || {}) : {};
+    var t = (rel.origem_tipos || []).map(function (k) { return ORIGEM_NOME[k]; }).join("/");
+    return "Relatório" + (t ? " · " + t : "") + (rel.sinan ? " · Sinan " + rel.sinan : "");
+  }
+  function eventoRelatorio(rel) {
+    rel = rel || {};
+    return (rel.origem_tipos || []).map(function (k) {
+      return ORIGEM_NOME[k] + (k === "bloqueio" && rel.sinan ? " · Sinan " + rel.sinan : k === "1746" && rel.chamado ? " · chamado " + rel.chamado : "");
+    }).join(" · ");
+  }
   function tipoDoLanc(l) { return l.acao_tipo || (l.svs_acao_id ? "svs" : null); }
   function nomeDia(d) { return (d.getDay() === 4 ? "Quinta" : D.DIAS_CURTOS[d.getDay()]) + ", " + D.dma(d); }
   function cfgModo(modo) {
@@ -858,7 +889,7 @@
     var se = D.se(dia);
     var html = cabecalho(titEyebrow,
       esp ? (ehProprio ? tipo.meu : tipo.nome + " de " + ag.nome) : (ehProprio ? "Meu trabalho do dia" : "FAD-01 de " + ag.nome),
-      esp ? tipo.desc + " Use o mesmo formulário do FAD-01 — um lançamento por quarteirão ou atividade."
+      esp ? tipo.desc + (modo === "rta" ? " Um relatório por atendimento. Depois de salvar, toque em Imprimir: sai o relatório e duas vias do FAD-07." : " Use o mesmo formulário do FAD-01 — um lançamento por quarteirão ou atividade.")
           : "Lance o FAD-01 de cada atividade do dia (um por quarteirão ou ação). O supervisor recebe a soma no consolidado.");
     var titSel = svs ? "Quinta, " + D.dma(dia) : D.DIAS_CURTOS[dia.getDay()] + ", " + D.dma(dia);
     var subSel = esp ? ((acao && (acao.local || acao.bairro)) ? [acao.local, acao.bairro].filter(Boolean).join(" · ") : "SE " + se.se + "/" + se.ano)
@@ -866,7 +897,7 @@
     html += '<div class="filtros">' + seletorHtml("selDia", titSel, subSel) + seletorAgente("selAgente", agId) + "</div>";
     html += chipsCalendario(dia);
 
-    if (esp) {
+    if (esp && modo !== "rta") {
       html += '<div class="card card--tight"><div class="card__head" style="margin:0"><div><b>Local:</b> ' + esc(acao && acao.local || "não informado") +
         " · <b>Bairro:</b> " + esc(acao && acao.bairro || "não informado") + "</div>" +
         (isGestor() ? '<button class="mini-btn" type="button" id="btnAcao">Editar dados da ação</button>' : "") + "</div></div>";
@@ -888,16 +919,19 @@
         (exped ? '<span class="small">' + textoExpediente(exped) + "</span>" : '<span class="small"><span class="badge badge--pendente">não informado</span> Programado, trabalhado e outros (1,0 · 0,5 · 0,0).</span>') + "</div>" +
         (travado ? "" : '<button class="mini-btn" type="button" id="btnExp">' + (exped ? "Alterar" : "Informar") + "</button>") + "</div>";
     }
-    html += '<div class="card"><div class="card__head"><h2 style="margin:0">' + (esp ? "Lançamentos da ação" : "Lançamentos do dia") + " (" + lista.length + ")</h2>" +
-      (travado ? "" : '<button class="btn btn--jade btn--sm" type="button" id="btnNovo">+ Novo lançamento</button>') + "</div>";
-    if (!lista.length) html += '<div class="vazio-box">Nenhum FAD-01 lançado ' + (esp ? "nesta ação" : "neste dia") + " ainda." + (travado ? "" : " Toque em <b>Novo lançamento</b>.") + "</div>";
+    var ehRtaTela = modo === "rta";
+    html += '<div class="card"><div class="card__head"><h2 style="margin:0">' + (ehRtaTela ? "Relatórios do dia" : esp ? "Lançamentos da ação" : "Lançamentos do dia") + " (" + lista.length + ")</h2>" +
+      (travado ? "" : '<button class="btn btn--jade btn--sm" type="button" id="btnNovo">' + (ehRtaTela ? "+ Novo relatório" : "+ Novo lançamento") + "</button>") + "</div>";
+    if (!lista.length) html += '<div class="vazio-box">' + (ehRtaTela ? "Nenhum relatório técnico neste dia ainda." + (travado ? "" : " Toque em <b>Novo relatório</b>.") :
+      "Nenhum FAD-01 lançado " + (esp ? "nesta ação" : "neste dia") + " ainda." + (travado ? "" : " Toque em <b>Novo lançamento</b>.")) + "</div>";
     html += '<div class="lista">' + lista.map(function (l, idx) {
       var c = calcFad1(l);
       return '<div class="item"><div class="item__info"><b>' + (idx + 1) + ". " + esc(tituloLanc(l)) + (l.concluido === true ? ' <span class="badge badge--conferido">concluído</span>' : l.concluido === false ? ' <span class="badge badge--pendente">não concluído</span>' : "") +
         (!esp && tipoDoLanc(l) ? ' <span class="badge badge--' + tipoDoLanc(l) + '">' + esc(TIPOS_ACAO[tipoDoLanc(l)].nome) + "</span>" : "") + "</b>" +
         "<span>Inspec. " + c.res_total + " · Inform. " + num(l.imoveis_informados) + " · Pend. " + fmtPct(c.pend_pct) + " · Dep. " + c.insp_total + "/" + c.trat_total + " trat." +
         (l.eliminados ? " · Elim. " + l.eliminados : "") + (l.trat_quantidade ? " · " + esc(l.trat_tipo || "larvicida") + " " + fmtDec(l.trat_quantidade) + " " + esc(l.trat_unidade || "") : "") + "</span></div>" +
-        '<div class="item__acoes">' + (travado ? '<button class="mini-btn" type="button" data-ver="' + l.id + '">Ver</button>' :
+        '<div class="item__acoes">' + (tipoDoLanc(l) === "rta" ? '<button class="mini-btn mini-btn--forte" type="button" data-imp-rta="' + l.id + '">Imprimir</button>' : "") +
+          (travado ? '<button class="mini-btn" type="button" data-ver="' + l.id + '">Ver</button>' :
           '<button class="mini-btn" type="button" data-ed="' + l.id + '">Editar</button><button class="mini-btn" type="button" data-del="' + l.id + '">Excluir</button>') + "</div></div>";
     }).join("") + "</div></div>";
 
@@ -920,12 +954,24 @@
     if (bn) bn.addEventListener("click", function () { ir(cfg.rota, { data: D.iso(dia), agente: agId, editar: "novo" }); });
     $$("[data-ed]").forEach(function (b) { b.addEventListener("click", function () { ir(cfg.rota, { data: D.iso(dia), agente: agId, editar: b.dataset.ed }); }); });
     $$("[data-ver]").forEach(function (b) { b.addEventListener("click", function () { verFad1(lista.find(function (x) { return x.id === b.dataset.ver; })); }); });
+    $$("[data-imp-rta]").forEach(function (b) {
+      b.addEventListener("click", async function () {
+        try { ocupado(b, true, "Gerando…"); await imprimirRelatorio(lista.find(function (x) { return x.id === b.dataset.impRta; }), ag, cl); }
+        catch (e) { toast(traduz(e), "erro"); }
+        finally { ocupado(b, false); }
+      });
+    });
     $$("[data-del]").forEach(function (b) {
       b.addEventListener("click", async function () {
         var l = lista.find(function (x) { return x.id === b.dataset.del; });
-        if (!(await confirmarApagar("Excluir lançamento?", "<p>O FAD-01 <b>" + esc(tituloLanc(l)) +
-          "</b> de " + D.dma(l.data) + " será apagado, e o FAD-07 da semana será recalculado.</p><p>Todos os dados deste lançamento serão perdidos.</p>", "Excluir"))) return;
-        try { await rpc("fad1_excluir", { p_id: l.id }); toast("Lançamento excluído.", "ok"); render(); }
+        var ehRel = tipoDoLanc(l) === "rta";
+        if (!(await confirmarApagar(ehRel ? "Excluir relatório técnico?" : "Excluir lançamento?", "<p>" + (ehRel ? "O relatório" : "O FAD-01") + " <b>" + esc(tituloLanc(l)) +
+          "</b> de " + D.dma(l.data) + " será apagado, e o FAD-07 da semana será recalculado.</p><p>Todos os dados deste lançamento serão perdidos" + (ehRel ? ", inclusive as fotos" : "") + ".</p>", "Excluir"))) return;
+        try {
+          await rpc("fad1_excluir", { p_id: l.id });
+          if (ehRel) { try { var fts = await fotosDoRelatorio(l); if (fts.length) await sb.storage.from("relatorios").remove(fts); } catch (eF) { console.warn(eF); } }
+          toast(ehRel ? "Relatório excluído." : "Lançamento excluído.", "ok"); render();
+        }
         catch (e) { toast(traduz(e), "erro"); }
       });
     });
@@ -968,6 +1014,300 @@
     });
   }
 
+  /* ---------------- Relatório Técnico de Vigilância Ambiental em Saúde - Arboviroses ---------------- */
+  function htmlRelatorio(rel) {
+    rel = rel || {};
+    var tipos = rel.origem_tipos || [];
+    function campo(k, rot, area, extra) {
+      var v = rel[k] || "", max = LIM_RTA[k];
+      var largo = area || ["origem", "imovel", "endereco", "responsavel"].indexOf(k) >= 0;
+      return '<label class="campo' + (largo ? " campo--largo" : "") + '" data-rel-campo="' + k + '"><span>' + rot + "</span>" +
+        (area ? '<textarea class="txt" data-rel="' + k + '" maxlength="' + max + '" rows="4">' + esc(v) + "</textarea>"
+              : '<input class="inp" data-rel="' + k + '" maxlength="' + max + '" value="' + esc(v) + '"' + (extra || "") + ">") +
+        '<small class="muted exp-cont" data-rel-cont="' + k + '">' + String(v).length + "/" + max + "</small></label>";
+    }
+    return '<section class="card" id="secRel"><h2>Relatório técnico · Arboviroses</h2>' +
+      '<p class="small muted" style="margin:-4px 0 10px">Tudo o que for preenchido aqui sai no Relatório Técnico de Vigilância Ambiental em Saúde. A data da ação, o território e o quarteirão vêm da Identificação; os imóveis e depósitos (mais abaixo) entram na produção do dia, como no SVS na Rua. Campos com * são obrigatórios; o limite de cada campo é o que cabe no documento.</p>' +
+      '<div class="campo"><span>Origem do atendimento *</span><div class="checks checks--4">' + ORIGENS_RTA.map(function (o2) {
+        return '<label class="check"><input type="checkbox" data-rel-origem="' + o2[0] + '"' + (tipos.indexOf(o2[0]) >= 0 ? " checked" : "") + "> " + o2[1] + "</label>";
+      }).join("") + "</div></div>" +
+      '<div class="grade-campos">' +
+      campo("sinan", "Nº do Sinan (bloqueio)", false, ' inputmode="numeric" autocomplete="off"') +
+      campo("chamado", "Nº do chamado (1746)", false, ' autocomplete="off"') +
+      campo("origem", "Origem (de onde veio o pedido)", false, ' placeholder="Ex.: CF Lenice, Ouvidoria, morador"') +
+      campo("imovel", "Nome ou tipo de imóvel", false, ' placeholder="Ex.: residência, escola, terreno baldio"') +
+      campo("endereco", "Endereço *", false, ' autocomplete="off"') +
+      campo("responsavel", "Responsável pelo local", false) +
+      campo("descricao", "Descrição da atividade realizada *", true) +
+      campo("problemas", "Problemas identificados", true) +
+      campo("recomendacoes", "Recomendações", true) +
+      "</div>" +
+      '<div class="campo" style="margin-top:12px"><span>Fotos (opcional · até ' + MAX_FOTOS + ")</span>" +
+      '<p class="small muted" style="margin:0 0 8px">Saem numa página logo depois do relatório (“Se for o caso, inserir imagens a partir daqui”). As fotos são reduzidas antes de enviar e são enviadas ao salvar.</p>' +
+      '<div class="rel-fotos" id="relFotos"></div>' +
+      '<label class="btn btn--ghost btn--sm rel-foto-add"><input type="file" accept="image/*" multiple id="relFotoInp" hidden>+ Adicionar foto</label></div>' +
+      "</section>";
+  }
+  async function fotosDoRelatorio(l) {
+    var pasta = l.agente_id + "/" + l.id;
+    var r = await sb.storage.from("relatorios").list(pasta, { limit: 20, sortBy: { column: "name", order: "asc" } });
+    if (r.error) throw new Error(traduz(r.error));
+    return (r.data || []).filter(function (x) { return x.id && x.name; }).map(function (x) { return pasta + "/" + x.name; });
+  }
+  // reduz a foto (lado maior de até 1600 px, JPEG) para caber no armazenamento e no PDF
+  function reduzirFoto(arq) {
+    return new Promise(function (ok, erro) {
+      if (!arq || !/^image\//.test(arq.type || "image/")) { erro(new Error("Escolha um arquivo de imagem.")); return; }
+      var url = URL.createObjectURL(arq), img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, 1600 / Math.max(w, h));
+        var c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+        var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { b ? ok(b) : erro(new Error("Não foi possível ler a foto.")); }, "image/jpeg", 0.8);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); erro(new Error("Não foi possível abrir a foto " + (arq.name || "") + ".")); };
+      img.src = url;
+    });
+  }
+  async function enviarFotos(agId, lancId, novas) {
+    for (var i = 0; i < novas.length; i++) {
+      var nome = agId + "/" + lancId + "/" + Date.now() + "-" + i + ".jpg";
+      var r = await sb.storage.from("relatorios").upload(nome, novas[i].blob, { contentType: "image/jpeg", upsert: false });
+      if (r.error) throw new Error(traduz(r.error));
+    }
+  }
+  function depDoLanc(l, pre) { var o = {}; TIPOS_DEP.forEach(function (t) { if (num(l[pre + t])) o[t] = num(l[pre + t]); }); return o; }
+  // Relatório técnico preenchido + fotos + duas vias do FAD-07 do atendimento (frente e verso), num PDF só
+  async function imprimirRelatorio(l, ag, cl) {
+    if (!l) return;
+    if (!window.Formularios || !window.Formularios.gerarRelatorio) throw new Error("O gerador de formulários não carregou. Recarregue a página.");
+    ag = agente(l.agente_id) || ag; cl = clinica(ag.clinica_id) || cl;
+    var rel = l.relatorio || {}, seg = D.segunda(D.parse(l.data));
+    var folha = montarFolha([l], seg, { ag: ag, cl: cl, sd: [], exp: [], trabalho: "rta" });
+    if (!(await perguntarImpressao([{ titulo: "FAD-07 do atendimento (sai em 2 vias)", folha: folha }]))) return;
+    var caminhos = await fotosDoRelatorio(l), fotos = [];
+    for (var i = 0; i < caminhos.length; i++) {
+      var d = await sb.storage.from("relatorios").download(caminhos[i]);
+      if (d.error || !d.data) throw new Error("Não foi possível baixar a foto " + (i + 1) + ". Tente de novo.");
+      fotos.push({ tipo: /\.png$/i.test(caminhos[i]) ? "png" : "jpg", bytes: new Uint8Array(await d.data.arrayBuffer()) });
+    }
+    var dados = Object.assign({}, rel, {
+      dataAcao: D.dma(l.data), territorio: l.territorio || ag.territorio || "", quarteirao: l.quarteirao || "",
+      observacoes: l.observacoes || "", insp: depDoLanc(l, "insp_"), trat: depDoLanc(l, "trat_"),
+      responsavelInfo: ag.nome + " · Mat. " + (ag.matricula_exibicao || ag.matricula)
+    });
+    var nome = "relatorio-tecnico-" + l.data + "-" + nomeArquivoSeguro(ag.nome).toLowerCase();
+    var res = await window.Formularios.gerarRelatorio({ rel: dados, fotos: fotos, fad07: folha, vias: 2 }, { titulo: "Relatório técnico " + D.dma(l.data) + " - " + ag.nome });
+    if (urlPdf) URL.revokeObjectURL(urlPdf);
+    urlPdf = URL.createObjectURL(new Blob([res.bytes], { type: "application/pdf" }));
+    abrirModal("PDF pronto",
+      "<p><b>Relatório técnico · Arboviroses</b> · " + res.paginas + " páginas</p>" +
+      '<p class="small muted" style="margin-top:6px">Na ordem: o relatório preenchido' + (res.fotos ? ", " + (res.fotos > 4 ? "as páginas" : "a página") + " com " + res.fotos + (res.fotos > 1 ? " fotos" : " foto") : "") +
+      " e duas vias do FAD-07 deste atendimento (frente e verso). Mande imprimir em A4, tamanho real (100%).</p>" +
+      '<div class="pdf-pronto"><a class="btn btn--solid" href="' + urlPdf + '" target="_blank" rel="noopener">Abrir PDF</a>' +
+      '<a class="btn btn--ghost" href="' + urlPdf + '" download="' + esc(nome) + '.pdf">Baixar</a></div>',
+      [{ txt: "Fechar" }]);
+  }
+
+  /* ---------------- Requerimento de férias ---------------- */
+  // Lei nº 94/1979, art. 78, com a redação da Lei Complementar nº 276/2024 (regulamentada pelo Decreto Rio nº 56.019/2025)
+  var PARCELAS = { 1: "30 dias", 2: "2 períodos", 3: "3 períodos" };
+  function diasEntre(a, b) { return Math.round((D.parse(b) - D.parse(a)) / 864e5) + 1; }
+  function htmlRegrasFerias() {
+    return '<details class="card regras-ferias" open><summary><b>Como funciona (legislação vigente)</b></summary><ul class="regras">' +
+      "<li>A cada <b>365 dias de efetivo exercício</b> o servidor ganha <b>30 dias de férias</b> — é o <b>período aquisitivo (P.A.)</b>. Faltas não podem ser descontadas das férias.</li>" +
+      "<li>As férias <b>só podem começar depois de completo o P.A.</b></li>" +
+      "<li>Pode tirar os <b>30 dias de uma vez</b> ou <b>dividir em até 3 etapas</b>, com a concordância da chefia imediata e o interesse da Administração: <b>uma etapa com pelo menos 14 dias corridos</b> e <b>cada uma das outras com pelo menos 5 dias corridos</b>.</li>" +
+      "<li>Enquanto não usar todas as férias de um P.A., não pode usar as do P.A. seguinte.</li>" +
+      "<li>Dividindo as férias, o <b>adicional de 1/3</b> é pago junto com a <b>primeira etapa</b>.</li>" +
+      "<li>Não é permitido acumular férias, salvo imperiosa necessidade do serviço, e nunca mais de dois períodos.</li>" +
+      '<li class="muted">Orientação de pessoal: peça com pelo menos <b>2 meses de antecedência</b>, para dar tempo de gerar o pagamento do 1/3.</li>' +
+      '<li class="muted">Servidores com matrícula <b>MS</b> (Ministério da Saúde) não usam este requerimento.</li>' +
+      '</ul><p class="small muted" style="margin:6px 0 0">Lei nº 94/1979 (Estatuto), arts. 78 e 80, com a redação da Lei Complementar nº 276/2024; Decreto Rio nº 56.019/2025.</p></details>';
+  }
+  // confere o requerimento: devolve a lista de regras (ok/erro) e os avisos
+  function checarFerias(f) {
+    var hoje = D.iso(D.hoje()), regras = [], avisos = [], n = Number(f.parcelas) || 0, dias = [], datasOk = true;
+    for (var k = 1; k <= n; k++) {
+      var i = f["p" + k + "_ini"], fi = f["p" + k + "_fim"];
+      if (!i || !fi || fi < i) { datasOk = false; dias.push(null); } else dias.push(diasEntre(i, fi));
+    }
+    var tot = dias.reduce(function (a, d) { return a + (d || 0); }, 0);
+    regras.push({ ok: !!n, txt: "Escolher 30 dias, 2 períodos ou 3 períodos" });
+    if (n) {
+      regras.push({ ok: datasOk, txt: "Preencher o início e o fim de " + (n === 1 ? "o período" : "cada um dos " + n + " períodos") + " (fim depois do início)" });
+      regras.push({ ok: datasOk && tot === 30, txt: "Somar 30 dias" + (datasOk ? " (agora: " + tot + (tot === 1 ? " dia)" : " dias)") : "") });
+      if (n > 1) {
+        regras.push({ ok: datasOk && Math.max.apply(null, dias) >= 14, txt: "Um dos períodos com pelo menos 14 dias corridos" });
+        regras.push({ ok: datasOk && Math.min.apply(null, dias) >= 5, txt: "Nenhum período com menos de 5 dias corridos" });
+        var ordem = datasOk;
+        for (var k2 = 2; k2 <= n && ordem; k2++) if (f["p" + k2 + "_ini"] <= f["p" + (k2 - 1) + "_fim"]) ordem = false;
+        regras.push({ ok: ordem, txt: "Períodos em ordem, um depois do outro, sem se sobrepor" });
+      }
+    }
+    var paOk = !!(f.pa_ini && f.pa_fim && f.pa_fim >= f.pa_ini), paDias = paOk ? diasEntre(f.pa_ini, f.pa_fim) : 0;
+    regras.push({ ok: paOk && paDias >= 365 && paDias <= 730, txt: "Período aquisitivo (P.A.) com pelo menos 365 dias" + (paOk ? " (agora: " + paDias + " dias)" : "") });
+    regras.push({ ok: paOk && !!f.p1_ini && f.p1_ini > f.pa_fim, txt: "Férias começando depois do fim do P.A." });
+    regras.push({ ok: !!f.p1_ini && f.p1_ini > hoje, txt: "Início das férias depois de hoje" });
+    regras.push({ ok: !!(f.unidade && f.cargo), txt: "Unidade e cargo preenchidos" });
+    if (paOk && paDias > 365 && paDias <= 730) avisos.push("O P.A. tem " + paDias + " dias: mais de 365 só quando houve afastamento que não conta como efetivo exercício. Confira.");
+    if (f.p1_ini && f.p1_ini > hoje && diasEntre(hoje, f.p1_ini) - 1 < 60) avisos.push("Faltam menos de 2 meses para o início: pode não dar tempo de gerar o pagamento do 1/3. Fale com a chefia.");
+    return { regras: regras, avisos: avisos, ok: regras.every(function (r) { return r.ok; }), dias: dias };
+  }
+  function textoPeriodos(r) {
+    var ps = [];
+    for (var k = 1; k <= r.parcelas; k++) if (r["p" + k + "_ini"]) ps.push(D.dma(r["p" + k + "_ini"]) + " a " + D.dma(r["p" + k + "_fim"]) + " (" + diasEntre(r["p" + k + "_ini"], r["p" + k + "_fim"]) + " dias)");
+    return ps.join(" · ");
+  }
+  async function telaFerias(p) {
+    carregando();
+    var eu = await rpc("ferias_eu");
+    var todos = await q(sb.from("ferias_requerimentos").select("*").order("created_at", { ascending: false }).limit(300));
+    var meus = (todos || []).filter(function (r) { return r.user_id === S.perfil.id; });
+    var equipe = (todos || []).filter(function (r) { return r.user_id !== S.perfil.id; });
+    var cab = cabecalho("Férias", "Requerimento de férias", "Solicitação de férias dos servidores do Município do Rio de Janeiro. O sistema confere as regras da lei antes de salvar.");
+    if (eu && eu.ms) {
+      $("#view").innerHTML = cab + aviso("alerta", "<b>Matrícula MS (Ministério da Saúde).</b> O requerimento de férias segue as regras e o sistema do Ministério da Saúde. Este formulário é só para servidores do Município.");
+      return;
+    }
+    var editar = p.get("editar");
+    if (editar) {
+      var reg = editar === "novo" ? null : meus.find(function (x) { return x.id === editar; });
+      if (editar !== "novo" && !reg) { ir("ferias"); return; }
+      return formFerias(eu, reg);
+    }
+    function item(r, meu) {
+      return '<div class="item"><div class="item__info"><b>' + (meu ? "" : esc(r.nome) + " · ") + esc(PARCELAS[r.parcelas]) + " · " + esc(textoPeriodos(r)) + "</b>" +
+        "<span>P.A. " + D.dma(r.pa_ini) + " a " + D.dma(r.pa_fim) + " · " + esc(r.unidade) + " · pedido em " + D.dma(r.data_pedido) + "</span></div>" +
+        '<div class="item__acoes"><button class="mini-btn mini-btn--forte" type="button" data-fer-imp="' + r.id + '">Imprimir</button>' +
+        (meu ? '<button class="mini-btn" type="button" data-fer-ed="' + r.id + '">Editar</button><button class="mini-btn" type="button" data-fer-del="' + r.id + '">Apagar</button>' : "") + "</div></div>";
+    }
+    var html = cab + htmlRegrasFerias() +
+      '<div class="card"><div class="card__head"><h2 style="margin:0">Meus requerimentos (' + meus.length + ')</h2><button class="btn btn--jade btn--sm" type="button" id="btnFerNovo">+ Novo requerimento</button></div>' +
+      (meus.length ? '<div class="lista">' + meus.map(function (r) { return item(r, true); }).join("") + "</div>" : '<div class="vazio-box">Nenhum requerimento ainda. Toque em <b>Novo requerimento</b>.</div>') + "</div>";
+    if (isGestor()) html += '<div class="card"><h2>Requerimentos da equipe (' + equipe.length + ")</h2>" +
+      (equipe.length ? '<div class="lista">' + equipe.map(function (r) { return item(r, false); }).join("") + "</div>" : '<div class="vazio-box">Nenhum requerimento da equipe.</div>') + "</div>";
+    $("#view").innerHTML = html;
+    $("#btnFerNovo").addEventListener("click", function () { ir("ferias", { editar: "novo" }); });
+    $$("[data-fer-ed]").forEach(function (b) { b.addEventListener("click", function () { ir("ferias", { editar: b.dataset.ferEd }); }); });
+    $$("[data-fer-imp]").forEach(function (b) {
+      b.addEventListener("click", async function () {
+        try { ocupado(b, true, "Gerando…"); await imprimirFerias(todos.find(function (x) { return x.id === b.dataset.ferImp; })); }
+        catch (e) { toast(traduz(e), "erro"); } finally { ocupado(b, false); }
+      });
+    });
+    $$("[data-fer-del]").forEach(function (b) {
+      b.addEventListener("click", async function () {
+        var r = meus.find(function (x) { return x.id === b.dataset.ferDel; });
+        if (!(await confirmarApagar("Apagar requerimento?", "<p>O requerimento de férias <b>" + esc(textoPeriodos(r)) + "</b> será apagado do sistema.</p>", "Apagar"))) return;
+        try { await rpc("ferias_excluir", { p_id: r.id }); toast("Requerimento apagado.", "ok"); render(); } catch (e) { toast(traduz(e), "erro"); }
+      });
+    });
+  }
+  function formFerias(eu, reg) {
+    var v = Object.assign({ unidade: eu.unidade || "", cargo: eu.agente_id ? "Agente de Combate às Endemias" : "", parcelas: "" }, reg || {});
+    function data(id, val, rot) { return '<label class="campo"><span>' + rot + '</span><input class="inp" type="date" id="' + id + '" value="' + esc(val || "") + '"></label>'; }
+    var html = cabecalho("Férias", reg ? "Editar requerimento" : "Novo requerimento de férias", esc(eu.nome) + " · Mat. " + esc(eu.matricula)) +
+      htmlRegrasFerias() +
+      '<form id="fFer" class="fad1" novalidate>' +
+      '<section class="card"><h2>Servidor</h2><div class="grade-campos">' +
+      '<label class="campo campo--largo"><span>Unidade</span><input class="inp" id="ferUn" maxlength="80" value="' + esc(v.unidade) + '"></label>' +
+      '<label class="campo"><span>Cargo</span><input class="inp" id="ferCargo" maxlength="40" value="' + esc(v.cargo) + '"></label>' +
+      '<label class="campo"><span>Nome</span><input class="inp inp--fixo" value="' + esc(eu.nome) + '" readonly tabindex="-1"></label>' +
+      '<label class="campo"><span>Matrícula</span><input class="inp inp--fixo" value="' + esc(eu.matricula) + '" readonly tabindex="-1"></label>' +
+      "</div></section>" +
+      '<section class="card"><h2>Período aquisitivo (P.A.)</h2><p class="small muted" style="margin:-4px 0 10px">São os 365 dias de efetivo exercício que dão direito a estas férias. Ao escolher o início, o fim é preenchido (início + 364 dias); se houve afastamento que não conta, ajuste o fim. Confira no contracheque ou com o setor de pessoal.</p><div class="grade-campos">' +
+      data("ferPaI", v.pa_ini, "P.A. de") + data("ferPaF", v.pa_fim, "P.A. até") + "</div></section>" +
+      '<section class="card"><h2>Período de férias</h2><div class="checks checks--3" role="radiogroup" aria-label="Período de férias">' +
+      [1, 2, 3].map(function (k) { return '<label class="check"><input type="radio" name="ferParc" value="' + k + '"' + (String(v.parcelas) === String(k) ? " checked" : "") + "> " + PARCELAS[k] + "</label>"; }).join("") + "</div>" +
+      [1, 2, 3].map(function (k) {
+        return '<div class="fer-per" data-fer-per="' + k + '"><h3 class="ov-sub">' + k + "º período</h3><div class=\"grade-campos\">" + data("ferI" + k, v["p" + k + "_ini"], "De") + data("ferF" + k, v["p" + k + "_fim"], "Até") +
+          '<div class="campo"><span>Dias</span><output class="auto" id="ferD' + k + '">—</output></div></div></div>';
+      }).join("") + "</section>" +
+      '<section class="card"><h2>Conferência</h2><ul class="fer-check" id="ferCheck" aria-live="polite"></ul><div id="ferAvisos"></div></section>' +
+      '<div class="barra-fixa"><div class="totais"><div class="totais__n"><div><small>TOTAL</small><b id="ferTot">0</b></div></div>' +
+      '<div class="acoes"><button class="btn btn--ghost btn--sm" type="button" id="ferVoltar" style="border-color:#fff;color:#fff">Cancelar</button>' +
+      '<button class="btn btn--jade btn--sm" type="submit" id="ferSalvar">Salvar</button></div></div></div></form>';
+    $("#view").innerHTML = html;
+    var sujoF = false;
+    function ler() {
+      var c = $('input[name="ferParc"]:checked'), f = { unidade: $("#ferUn").value.trim(), cargo: $("#ferCargo").value.trim(), parcelas: c ? Number(c.value) : 0, pa_ini: $("#ferPaI").value, pa_fim: $("#ferPaF").value };
+      [1, 2, 3].forEach(function (k) { if (k <= f.parcelas) { f["p" + k + "_ini"] = $("#ferI" + k).value; f["p" + k + "_fim"] = $("#ferF" + k).value; } });
+      if (reg) f.id = reg.id;
+      return f;
+    }
+    function atualizarF() {
+      var f = ler(), r = checarFerias(f);
+      [1, 2, 3].forEach(function (k) {
+        $('[data-fer-per="' + k + '"]').hidden = k > f.parcelas;
+        $("#ferD" + k).textContent = k <= f.parcelas && r.dias[k - 1] ? r.dias[k - 1] + (r.dias[k - 1] === 1 ? " dia" : " dias") : "—";
+      });
+      $("#ferTot").textContent = r.dias.reduce(function (a, d) { return a + (d || 0); }, 0);
+      $("#ferCheck").innerHTML = r.regras.map(function (x) { return '<li class="' + (x.ok ? "ok" : "erro") + '">' + (x.ok ? "✓ " : "✗ ") + esc(x.txt) + "</li>"; }).join("");
+      $("#ferAvisos").innerHTML = r.avisos.map(function (a) { return aviso("alerta", esc(a)); }).join("");
+      $("#ferSalvar").disabled = !r.ok;
+      return r;
+    }
+    $("#ferPaI").addEventListener("change", function () {
+      if (this.value && !$("#ferPaF").value) $("#ferPaF").value = D.iso(D.soma(D.parse(this.value), 364));
+    });
+    // ao escolher o início, sugere o fim conforme a divisão (30 dias; ou 15 + 15; ou 14/10 + 8/10...) — a pessoa pode trocar
+    [1, 2, 3].forEach(function (k) {
+      $("#ferI" + k).addEventListener("change", function () {
+        var f = ler(); if (!this.value || $("#ferF" + k).value) return;
+        var sug = f.parcelas === 1 ? 30 : f.parcelas === 2 ? 15 : 10;
+        if (f.parcelas === 3 && k === 1) sug = 14;
+        if (f.parcelas === 3 && k > 1) sug = 8;
+        $("#ferF" + k).value = D.iso(D.soma(D.parse(this.value), sug - 1));
+        atualizarF();
+      });
+    });
+    ["input", "change"].forEach(function (t) { $("#fFer").addEventListener(t, function (ev) { if (ev.isTrusted) sujoF = true; atualizarF(); }); });
+    GUARDA = function () { return sujoF && !!document.getElementById("fFer"); };
+    atualizarF();
+    $("#ferVoltar").addEventListener("click", async function () { if (!(await confirmarSaida())) return; GUARDA = null; ir("ferias"); });
+    $("#fFer").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var r = atualizarF();
+      if (!r.ok) { toast("Confira os itens marcados com ✗ antes de salvar.", "erro"); $("#ferCheck").scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+      var btn = $("#ferSalvar"); ocupado(btn, true, "Salvando…");
+      try {
+        var salvo = await rpc("ferias_salvar", { p: ler() });
+        sujoF = false; GUARDA = null;
+        toast("Requerimento salvo.", "ok");
+        var imprimir = await confirmar("Requerimento salvo", "<p>Seu requerimento de férias foi salvo: <b>" + esc(textoPeriodos(salvo)) + "</b>.</p><p>Quer imprimir agora? Você também pode imprimir depois, na lista de requerimentos.</p>", "Imprimir agora");
+        if (imprimir) { try { await imprimirFerias(salvo); } catch (e2) { toast(traduz(e2), "erro"); } }
+        ir("ferias");
+      } catch (err) { toast(traduz(err), "erro"); ocupado(btn, false); }
+    });
+  }
+  async function imprimirFerias(r) {
+    if (!r) return;
+    if (!window.Formularios || !window.Formularios.gerarFerias) throw new Error("O gerador de formulários não carregou. Recarregue a página.");
+    // pergunta a data que vai no campo Data (padrão: hoje)
+    var dataCampo = await new Promise(function (resolve) {
+      var ok = null;
+      abrirModal("Antes de imprimir", '<p class="small muted">Escolha a <b>data que vai sair no campo Data</b> da solicitação. Em branco, o campo sai vazio.</p>' +
+        '<label class="campo" style="margin-top:10px"><span>Data</span><input class="inp" type="date" id="ferDataImp" value="' + D.iso(D.hoje()) + '"></label>',
+        [{ txt: "Cancelar" }, { txt: "Imprimir", classe: "btn--solid", acao: function () { ok = $("#ferDataImp").value || ""; } }]);
+      var m = $("#modal");
+      m.addEventListener("close", function fim() { m.removeEventListener("close", fim); resolve(ok); });
+    });
+    if (dataCampo === null) return;
+    var periodos = [];
+    for (var k = 1; k <= r.parcelas; k++) periodos.push([D.dma(r["p" + k + "_ini"]), D.dma(r["p" + k + "_fim"])]);
+    var bytes = await window.Formularios.gerarFerias({ unidade: r.unidade, cargo: r.cargo, nome: r.nome, matricula: r.matricula, parcelas: r.parcelas,
+      periodos: periodos, pa: [D.dma(r.pa_ini), D.dma(r.pa_fim)], data: dataCampo ? D.dma(dataCampo) : "" }, { titulo: "Solicitação de férias - " + r.nome });
+    if (urlPdf) URL.revokeObjectURL(urlPdf);
+    urlPdf = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    var nome = "solicitacao-ferias-" + nomeArquivoSeguro(r.nome).toLowerCase();
+    abrirModal("PDF pronto", "<p><b>Solicitação de férias</b> · " + esc(PARCELAS[r.parcelas]) + "</p>" +
+      '<p class="small muted" style="margin-top:6px">Imprima em A4, tamanho real (100%), assine e entregue à chefia imediata. A parte “Implantadas no sistema Ergon” fica para o setor de pessoal.</p>' +
+      '<div class="pdf-pronto"><a class="btn btn--solid" href="' + urlPdf + '" target="_blank" rel="noopener">Abrir PDF</a>' +
+      '<a class="btn btn--ghost" href="' + urlPdf + '" download="' + esc(nome) + '.pdf">Baixar</a></div>', [{ txt: "Fechar" }]);
+  }
+
   function verFad1(l) {
     var c = calcFad1(l);
     var linha = function (a, b) { return "<div><dt>" + esc(a) + "</dt><dd>" + (b === "" || b == null ? "—" : esc(b)) + "</dd></div>"; };
@@ -981,6 +1321,8 @@
         linha("Morador", l.morador) +
         (l.procedimento === "retirada" ? linha("Data da retirada", l.ovt_retirada ? D.dma(l.ovt_retirada) : "") +
           linha("Problema na retirada", l.ovt_probl_retirada ? l.ovt_probl_retirada + " · " + OVT_PROB_RET[l.ovt_probl_retirada] : "Nenhum") : "") : "") +
+      (l.acao_tipo === "rta" && l.relatorio ? linha("Origem", eventoRelatorio(l.relatorio) + (l.relatorio.origem ? " · " + l.relatorio.origem : "")) +
+        linha("Endereço", l.relatorio.endereco) + linha("Atividade", l.relatorio.descricao) : "") +
       linha("Quarteirão", l.quarteirao) + linha("Bairro", l.bairro) + linha("Localidade", l.localidade) +
       linha("Imóveis inspecionados", c.res_total) + linha("Imóveis informados", l.imoveis_informados) + linha("Pendência", c.pend_total + " (" + fmtPct(c.pend_pct) + ")") +
       linha("Dep. inspecionados", c.insp_total) + linha("Dep. tratados", c.trat_total) + linha("Eliminados", l.eliminados) + linha("Vedados", l.vedados) + linha("Sem ação", c.sem_acao) + "</dl>",
@@ -1014,6 +1356,17 @@
     var extras = S.ind.filter(function (i) { return i.ativo || (reg && reg.extras && reg.extras[String(i.id)] != null); });
     var quarts = await carregarQuarteiroes();
     var comModalidade = !svs; // no SVS na Rua não se escolhe modalidade
+    var ehRta = tipoLanc === "rta", rel0 = (reg && reg.relatorio) || {};
+    var fotosExist = [], fotosNovas = [];
+    if (ehRta && reg) {
+      try {
+        var caminhos = await fotosDoRelatorio(reg);
+        if (caminhos.length) {
+          var ass = await sb.storage.from("relatorios").createSignedUrls(caminhos, 900);
+          fotosExist = caminhos.map(function (c, i) { return { path: c, url: ass.data && ass.data[i] ? ass.data[i].signedUrl : "" }; });
+        }
+      } catch (eF) { console.warn(eF); }
+    }
 
     function sel(campo, opcoes, vazio) {
       return '<select class="sel" data-t="' + campo + '">' + (vazio ? '<option value="">' + vazio + "</option>" : "") +
@@ -1053,6 +1406,7 @@
       '<label class="campo" id="campoConcl"><span>Concluído</span><select class="sel" data-t="concluido"><option value="">—</option><option value="true"' + (v.concluido === true ? " selected" : "") + '>Sim</option><option value="false"' + (v.concluido === false ? " selected" : "") + ">Não</option></select></label>" +
       "</div></section>";
 
+    if (ehRta) html += htmlRelatorio(rel0);
     html += '<section class="card" id="secExp"><h2>Expediente do dia</h2><p class="small muted" style="margin:-4px 0 10px">1,0 = dia inteiro · 0,5 = meio expediente · 0,0 = não. <b>Programado = Trabalhado + Outros</b>; com Programado 0,0, os outros ficam 0,0. Vale para o dia todo, mesmo com vários lançamentos.</p>' +
       '<div id="secExpCampos">' + camposExpediente(expDia) + "</div></section>";
     html += '<div id="secSemana">' + htmlSemanaDados(semDados, semIni) + "</div>";
@@ -1099,15 +1453,22 @@
       '<datalist id="dlUnid"><option value="g"><option value="mL"><option value="comprimido"></datalist></section>';
 
     html += '<section class="card"><h2>Ação nos depósitos</h2>' +
-      '<div class="tabela-wrap"><table class="tabela tabela-dep"><thead><tr><th>Tipo</th><th class="n">Inspecionados</th><th class="n">Tratados</th></tr></thead><tbody>' +
+      (ehRta ? '<p class="small muted" style="margin:-4px 0 8px">No relatório técnico, informe também os <b>eliminados</b> e as <b>amostras positivas para <i>Aedes</i></b> por tipo de depósito. O total de eliminados é a soma da tabela.</p>' : "") +
+      '<div class="tabela-wrap"><table class="tabela tabela-dep"><thead><tr><th>Tipo</th><th class="n">Inspecionados</th><th class="n">Tratados</th>' +
+      (ehRta ? '<th class="n">Eliminados</th><th class="n">Amostras +</th>' : "") + "</tr></thead><tbody>" +
       TIPOS_DEP.map(function (t2) {
+        var ve = rel0.elim && rel0.elim[t2], vp = rel0.pos && rel0.pos[t2];
         return "<tr><td><b>" + t2.toUpperCase() + "</b></td>" +
           '<td><input class="inp inp--num" data-f="insp_' + t2 + '" type="number" inputmode="numeric" min="0" step="1" aria-label="Inspecionados ' + t2.toUpperCase() + '" value="' + (v["insp_" + t2] ? esc(v["insp_" + t2]) : "") + '"></td>' +
-          '<td><input class="inp inp--num" data-f="trat_' + t2 + '" type="number" inputmode="numeric" min="0" step="1" aria-label="Tratados ' + t2.toUpperCase() + '" value="' + (v["trat_" + t2] ? esc(v["trat_" + t2]) : "") + '"></td></tr>';
+          '<td><input class="inp inp--num" data-f="trat_' + t2 + '" type="number" inputmode="numeric" min="0" step="1" aria-label="Tratados ' + t2.toUpperCase() + '" value="' + (v["trat_" + t2] ? esc(v["trat_" + t2]) : "") + '"></td>' +
+          (ehRta ? '<td><input class="inp inp--num" data-rel-elim="' + t2 + '" type="number" inputmode="numeric" min="0" step="1" aria-label="Eliminados ' + t2.toUpperCase() + '" value="' + (ve ? esc(ve) : "") + '"></td>' +
+            '<td><input class="inp inp--num" data-rel-pos="' + t2 + '" type="number" inputmode="numeric" min="0" step="1" aria-label="Amostras positivas para Aedes ' + t2.toUpperCase() + '" value="' + (vp ? esc(vp) : "") + '"></td>' : "") + "</tr>";
       }).join("") +
-      '</tbody><tfoot><tr><td>Total</td><td class="n" id="oInspTotal">0</td><td class="n" id="oTratTotal">0</td></tr></tfoot></table></div>' +
+      '</tbody><tfoot><tr><td>Total</td><td class="n" id="oInspTotal">0</td><td class="n" id="oTratTotal">0</td>' +
+      (ehRta ? '<td class="n" id="oElimTot">0</td><td class="n" id="oPosTot">0</td>' : "") + "</tr></tfoot></table></div>" +
       '<div class="grade-campos" style="margin-top:14px">' +
-      n("eliminados", "Eliminados") + n("vedados", "Vedados") +
+      (ehRta ? '<label class="campo"><span>Eliminados (soma da tabela)</span><input class="inp inp--num inp--fixo" data-f="eliminados" readonly tabindex="-1" value="' + (v.eliminados ? esc(v.eliminados) : "") + '"></label>' : n("eliminados", "Eliminados")) +
+      n("vedados", "Vedados") +
       n("dificil_caixa", "Difícil acesso · caixa") + n("dificil_outros", "Difícil acesso · outros") +
       n("sem_necessidade", "Sem necessidade") + auto("oSemAcao", "Sem ação") +
       '</div><p class="small muted" style="margin-top:8px">Sem ação = inspecionados − tratados − eliminados − vedados − sem necessidade.</p></section>';
@@ -1121,7 +1482,10 @@
       }).join("") + "</div></section>";
     }
 
-    html += '<section class="card"><label class="campo"><span>Observações</span><textarea class="txt" data-t="observacoes" maxlength="1000">' + esc(v.observacoes || "") + "</textarea></label></section>";
+    html += ehRta
+      ? '<section class="card"><label class="campo"><span>Observações (saem no relatório)</span><textarea class="txt" data-t="observacoes" maxlength="' + LIM_RTA.observacoes + '">' + esc(v.observacoes || "") + "</textarea>" +
+        '<small class="muted exp-cont" data-rel-cont="observacoes">' + String(v.observacoes || "").length + "/" + LIM_RTA.observacoes + "</small></label></section>"
+      : '<section class="card"><label class="campo"><span>Observações</span><textarea class="txt" data-t="observacoes" maxlength="1000">' + esc(v.observacoes || "") + "</textarea></label></section>";
     html += '<div class="barra-fixa"><div class="totais"><div class="totais__n"><div><small>INSPEC.</small><b id="bInsp">0</b></div><div><small>INFORM.</small><b id="bInf">0</b></div></div>' +
       '<div class="acoes"><button class="btn btn--ghost btn--sm" type="button" id="btnVoltar" style="border-color:#fff;color:#fff">Cancelar</button>' +
       '<button class="btn btn--jade btn--sm" type="submit" id="btnSalvarF1">Salvar</button></div></div></div>';
@@ -1133,7 +1497,16 @@
       $$("#fFad1 [data-f]").forEach(function (el) { o[el.dataset.f] = el.value.trim(); });
       return o;
     }
+    function somarRelatorio() {
+      var se = 0, sp = 0;
+      $$("#fFad1 [data-rel-elim]").forEach(function (el) { se += num(el.value); });
+      $$("#fFad1 [data-rel-pos]").forEach(function (el) { sp += num(el.value); });
+      var fe = $('#fFad1 [data-f="eliminados"]'); if (fe) fe.value = se ? String(se) : "";
+      if ($("#oElimTot")) $("#oElimTot").textContent = se;
+      if ($("#oPosTot")) $("#oPosTot").textContent = sp;
+    }
     function atualizar() {
+      if (ehRta) somarRelatorio();
       var vv = valores(), c = calcFad1(vv);
       $("#oResTotal").textContent = c.res_total; $("#oInspec").textContent = c.res_total;
       $("#oPendTotal").textContent = c.pend_total; $("#oPendPct").textContent = fmtPct(c.pend_pct);
@@ -1270,6 +1643,71 @@
     $("#ovPaleta").addEventListener("input", function () { clearTimeout(ovTimer); ovTimer = setTimeout(function () { buscarPaleta(true); }, 350); });
     $("#ovPaleta").addEventListener("blur", function () { var c = normPaleta(this.value); if (c) this.value = c; });
     if (v.paleta) buscarPaleta(false);
+    if (ehRta) ligarRelatorio();
+    function ligarRelatorio() {
+      function origens() { return $$("#secRel [data-rel-origem]").filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.relOrigem; }); }
+      function mostrarOrigem() {
+        var o2 = origens();
+        $('#secRel [data-rel-campo="sinan"]').hidden = o2.indexOf("bloqueio") < 0;
+        $('#secRel [data-rel-campo="chamado"]').hidden = o2.indexOf("1746") < 0;
+        $('#secRel [data-rel-campo="origem"] span').textContent = "Origem (de onde veio o pedido)" + (o2.indexOf("outros") >= 0 ? " *" : "");
+      }
+      mostrarOrigem();
+      $("#secRel").addEventListener("change", function (ev) { if (ev.target.dataset.relOrigem) mostrarOrigem(); });
+      $("#fFad1").addEventListener("input", function (ev) {
+        var k = ev.target.dataset.rel || (ev.target.dataset.t === "observacoes" ? "observacoes" : null), c = k && $('#fFad1 [data-rel-cont="' + k + '"]');
+        if (c) c.textContent = ev.target.value.length + "/" + ev.target.maxLength;
+      });
+      function desenharFotos() {
+        var todas = fotosExist.map(function (f2, i) { return { url: f2.url, id: "e" + i }; }).concat(fotosNovas.map(function (f2, i) { return { url: f2.url, id: "n" + i }; }));
+        $("#relFotos").innerHTML = todas.length ? todas.map(function (f2, i) {
+          return '<div class="rel-foto"><img src="' + esc(f2.url) + '" alt="Foto ' + (i + 1) + '"><button type="button" class="rel-foto-x" data-foto-x="' + f2.id + '" aria-label="Tirar a foto ' + (i + 1) + '">✕</button></div>';
+        }).join("") : '<span class="small muted">Nenhuma foto.</span>';
+        $(".rel-foto-add").hidden = todas.length >= MAX_FOTOS;
+      }
+      desenharFotos();
+      $("#relFotoInp").addEventListener("change", async function () {
+        var arqs = Array.prototype.slice.call(this.files || []);
+        this.value = "";
+        var cabe = MAX_FOTOS - fotosExist.length - fotosNovas.length;
+        if (arqs.length > cabe) toast("O relatório leva até " + MAX_FOTOS + " fotos. " + (cabe > 0 ? "Só " + cabe + " entrou." : ""), "erro");
+        for (var i = 0; i < arqs.length && i < cabe; i++) {
+          try { var b = await reduzirFoto(arqs[i]); fotosNovas.push({ blob: b, url: URL.createObjectURL(b) }); }
+          catch (eF) { toast(traduz(eF), "erro"); }
+        }
+        desenharFotos();
+      });
+      $("#relFotos").addEventListener("click", async function (ev) {
+        var bx = ev.target.closest("[data-foto-x]"); if (!bx) return;
+        var id = bx.dataset.fotoX, idx = Number(id.slice(1));
+        if (id[0] === "n") { URL.revokeObjectURL(fotosNovas[idx].url); fotosNovas.splice(idx, 1); desenharFotos(); return; }
+        if (!(await confirmarApagar("Apagar foto?", "<p>Esta foto já está salva no relatório e será apagada.</p>", "Apagar"))) return;
+        try { await q(sb.storage.from("relatorios").remove([fotosExist[idx].path])); fotosExist.splice(idx, 1); desenharFotos(); toast("Foto apagada.", "ok"); }
+        catch (eF) { toast(traduz(eF), "erro"); }
+      });
+    }
+    function lerRelatorio() {
+      var r = { origem_tipos: $$("#secRel [data-rel-origem]").filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.relOrigem; }), elim: {}, pos: {} };
+      $$("#secRel [data-rel]").forEach(function (el) { var t = el.value.trim(); if (t) r[el.dataset.rel] = t; });
+      if (r.origem_tipos.indexOf("bloqueio") < 0) delete r.sinan;
+      if (r.origem_tipos.indexOf("1746") < 0) delete r.chamado;
+      $$("#fFad1 [data-rel-elim]").forEach(function (el) { var t = el.value.trim(); if (t) r.elim[el.dataset.relElim] = t; });
+      $$("#fFad1 [data-rel-pos]").forEach(function (el) { var t = el.value.trim(); if (t) r.pos[el.dataset.relPos] = t; });
+      return r;
+    }
+    // não deixa salvar o relatório com erro: [mensagem, campo]
+    function checarRelatorio(r) {
+      if (!r.origem_tipos.length) return ["Marque a origem do atendimento: Bloqueio, 1746, PE ou Outros.", $("#secRel [data-rel-origem]")];
+      if (r.origem_tipos.indexOf("outros") >= 0 && !r.origem) return ["Com origem Outros, escreva no campo Origem de onde veio o pedido.", $('#secRel [data-rel="origem"]')];
+      if (!r.endereco) return ["Informe o endereço do atendimento.", $('#secRel [data-rel="endereco"]')];
+      if (!r.descricao) return ["Descreva a atividade realizada.", $('#secRel [data-rel="descricao"]')];
+      var ruim = null;
+      ["elim", "pos"].forEach(function (k) { Object.keys(r[k]).forEach(function (t2) { if (!/^\d+$/.test(r[k][t2])) ruim = ruim || $('#fFad1 [data-rel-' + k + '="' + t2 + '"]'); }); });
+      if (ruim) return ["Use apenas números inteiros nos eliminados e nas amostras positivas.", ruim];
+      var t3 = TIPOS_DEP.find(function (t2) { return num(r.pos[t2]) > num($('#fFad1 [data-f="insp_' + t2 + '"]').value); });
+      if (t3) return ["No tipo " + t3.toUpperCase() + ", as amostras positivas passam dos depósitos inspecionados. Confira.", $('#fFad1 [data-rel-pos="' + t3 + '"]')];
+      return null;
+    }
     var sujo = false;
     ["input", "change"].forEach(function (tipo) {
       $("#fFad1").addEventListener(tipo, function (ev) {
@@ -1400,6 +1838,12 @@
       // campos que agora são da semana: mantém o que já estava gravado no lançamento antigo
       if (reg) ["acao"].concat(CAMPOS_SEMANA).forEach(function (k) { if (reg[k] != null && dados[k] === undefined) dados[k] = reg[k]; });
       if (erro) { toast(erro, "erro"); return; }
+      if (ehRta) {
+        var relD = lerRelatorio(), errRel = checarRelatorio(relD);
+        if (errRel) { toast(errRel[0], "erro"); if (errRel[1]) { errRel[1].scrollIntoView({ block: "center", behavior: "smooth" }); errRel[1].focus(); } return; }
+        dados.relatorio = relD;
+        dados.eliminados = Object.keys(relD.elim).reduce(function (a, k) { return a + num(relD.elim[k]); }, 0);
+      }
       var exp = lerExpediente($("#secExp"));
       if (!exp.completo) {
         toast("Informe o expediente do dia: programado, trabalhado e outros.", "erro");
@@ -1425,9 +1869,14 @@
         if (modalidade() !== "OVT" && ((!semDados && sem.algo) || (semDados && semMudou))) {
           await rpc("semana_dados_salvar", { p_agente: ag.id, p_data: dataForm, p_dados: sem });
         }
-        await rpc("fad1_salvar", { p_dados: dados });
+        var salvo = await rpc("fad1_salvar", { p_dados: dados });
+        var erroFoto = null;
+        if (ehRta && fotosNovas.length && salvo && salvo.id) {
+          try { await enviarFotos(ag.id, salvo.id, fotosNovas); } catch (eF) { erroFoto = eF; }
+        }
         sujo = false; GUARDA = null;
-        toast((esp ? tipo.nome + " salvo" : "FAD-01 salvo") + (dataForm !== D.iso(dia) ? " em " + D.dma(dataForm) + "." : "."), "ok");
+        if (erroFoto) toast("Relatório salvo, mas as fotos não foram enviadas: " + traduz(erroFoto) + " Abra o relatório e adicione de novo.", "erro");
+        else toast((ehRta ? "Relatório técnico salvo" : esp ? tipo.nome + " salvo" : "FAD-01 salvo") + (dataForm !== D.iso(dia) ? " em " + D.dma(dataForm) + "." : "."), "ok");
         ir(o.cfg.rota, { data: dataForm, agente: ag.id });
       } catch (err) { toast(traduz(err), "erro"); ocupado(btn, false); }
     });
@@ -1925,7 +2374,7 @@
         concluido: concluido,
         tpPve: juntar("tp_pve"), codigo: unicos(cabs.map(function (c) { return c.codigo_pe; }).concat(semanal ? [] : regs.map(function (r) { return r.paleta; }))).join(", "), visita: juntar("visita_pe"), mes: juntar("mes_ovt") || (!semanal && regs.some(function (r) { return r.acao === "OVT"; }) ? mesDaSemana(seg) : ""), qtNotif: qtNotif ? String(qtNotif) : "",
         tpAcao: unicos(princ.concat(apoio)).join(", "), principal: princ.length > 0, apoio: apoio.length > 0,
-        nomeEvento: juntar("nome_evento") || (o.trabalho === "svs" ? "SVS na Rua" : ""),
+        nomeEvento: juntar("nome_evento") || (o.trabalho === "svs" ? "SVS na Rua" : o.trabalho === "rta" ? eventoCurto(regs) : ""),
         // o formulário só tem lugar para uma sublocalidade e um quarteirão: se houver mais de um, pergunta qual imprimir
         opcoesLocal: contarValores(regs, "localidade"), opcoesQuart: contarValores(regs, "quarteirao"),
         quartLocal: (function () { var m = {}; regs.forEach(function (r) { if (r.quarteirao && r.localidade && !m[r.quarteirao]) m[r.quarteirao] = r.localidade; }); return m; })(),
@@ -2073,6 +2522,7 @@
   var TRABALHOS = {
     semana: { nome: "Semana inteira", arq: "", f: null },
     svs: { nome: "SVS na Rua", arq: "SVS", f: function (r) { return tipoDoLanc(r) === "svs"; } },
+    rta: { nome: "Relatório técnico", arq: "Relatorio", f: function (r) { return tipoDoLanc(r) === "rta"; } },
     PVE: { nome: "PVE", arq: "PVE", f: function (r) { return r.acao === "PVE" || r.acao_tipo === "pve"; } },
     OVT: { nome: "Ovitrampa (armadilha)", arq: "Ovitrampa", f: function (r) { return r.acao === "OVT"; } }
   };

@@ -419,3 +419,26 @@ a.sub-tab.is-on{ color:#fff; }
 .exp-radio:has(input:checked){ border-color:#1f3a30; background:#eaf3ee; font-weight:600; }
 .exp-outros textarea.exp-obs{ resize:vertical; min-height:52px; }
 .exp-cont{ display:block; text-align:right; font-size:.75rem; margin-top:2px; }
+
+/* Relatório técnico (arboviroses) */
+.checks--4{ grid-template-columns:repeat(4, minmax(0, 1fr)); }
+.checks--3{ grid-template-columns:repeat(3, minmax(0, 1fr)); }
+@media (max-width:520px){ .checks--4{ grid-template-columns:repeat(2, minmax(0, 1fr)); } .checks--3{ grid-template-columns:1fr; } }
+[data-rel-campo][hidden], .fer-per[hidden], .rel-foto-add[hidden]{ display:none !important; }
+.mini-btn--forte{ border-color:var(--jade); color:var(--jade-deep); }
+.rel-fotos{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; margin-bottom:8px; }
+@media (max-width:520px){ .rel-fotos{ grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+.rel-foto{ position:relative; aspect-ratio:1; border-radius:10px; overflow:hidden; border:1px solid var(--line); background:#f3f1ea; }
+.rel-foto img{ width:100%; height:100%; object-fit:cover; display:block; }
+.rel-foto-x{ position:absolute; top:4px; right:4px; width:30px; height:30px; border-radius:50%; border:0; background:rgba(0,0,0,.6); color:#fff; font-size:.9rem; cursor:pointer; }
+.rel-foto-add{ cursor:pointer; }
+
+/* Requerimento de férias */
+.regras-ferias summary{ cursor:pointer; }
+.regras{ margin:10px 0 0; padding-left:18px; font-size:.9rem; line-height:1.45; }
+.regras li{ margin-bottom:5px; }
+.fer-check{ list-style:none; margin:0; padding:0; font-size:.92rem; }
+.fer-check li{ padding:6px 0; border-bottom:1px solid var(--line); }
+.fer-check li.ok{ color:var(--jade-deep); }
+.fer-check li.erro{ color:#8A1C12; font-weight:600; }
+#ferSalvar:disabled{ opacity:.55; cursor:not-allowed; }

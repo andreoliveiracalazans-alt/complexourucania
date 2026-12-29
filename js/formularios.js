@@ -12,7 +12,9 @@
   var MODELOS = {
     peba: "peba-controle-semanal.pdf",
     resumo: "fad-07-resumo-semanal.pdf",
-    boletim: "fad-01-producao-diaria.pdf" // FAD-01: Boletim diário (frente) + Resumo do trabalho de campo (verso)
+    boletim: "fad-01-producao-diaria.pdf", // FAD-01: Boletim diário (frente) + Resumo do trabalho de campo (verso)
+    relatorio: "relatorio-tecnico-arboviroses.pdf", // Relatório Técnico de Vigilância Ambiental em Saúde - Arboviroses
+    ferias: "requerimento-ferias.pdf" // Solicitação de férias (S/SUBPAV/CAP-5.3/CGA/DRH)
   };
   var LIB = "js/vendor/pdf-lib.min.js";
   var cacheModelo = {};
@@ -37,6 +39,18 @@
   }
 
   /* ---------- texto ---------- */
+  // largura do texto como ele sai no PDF: o drawText não aplica kerning, mas o widthOfTextAtSize aplica
+  // (em MAIÚSCULAS a diferença passa de 1%); por isso mede letra por letra
+  function medir(fonte, t, s) {
+    t = String(t == null ? "" : t);
+    var c = fonte.__larg || (fonte.__larg = {}), w = 0;
+    for (var i = 0; i < t.length; i++) {
+      var ch = t[i];
+      if (c[ch] == null) c[ch] = fonte.widthOfTextAtSize(ch, 1000) / 1000;
+      w += c[ch];
+    }
+    return w * s;
+  }
   function txt(v) {
     if (v == null) return "";
     return String(v).replace(/[✓✔]/g, "X").replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
@@ -58,12 +72,12 @@
   function ajustar(fonte, t, tam, larg, min) {
     t = txt(t);
     var s = tam;
-    while (s > min && fonte.widthOfTextAtSize(t, s) > larg) s -= 0.25;
-    if (fonte.widthOfTextAtSize(t, s) > larg) {
-      while (t.length > 1 && fonte.widthOfTextAtSize(t + "…", s) > larg) t = t.slice(0, -1);
+    while (s > min && medir(fonte, t, s) > larg) s -= 0.25;
+    if (medir(fonte, t, s) > larg) {
+      while (t.length > 1 && medir(fonte, t + "…", s) > larg) t = t.slice(0, -1);
       t = t.replace(/[\s,;·-]+$/, "") + "…";
     }
-    return { t: t, s: s, w: fonte.widthOfTextAtSize(t, s) };
+    return { t: t, s: s, w: medir(fonte, t, s) };
   }
 
   /* ================================================================
@@ -129,7 +143,7 @@
     pag.drawRectangle({ x: d.x0 + 0.3, y: H - d.fimCab + 0.2, width: d.x1 - d.x0 - 0.6, height: d.fimCab - d.topoCab - 0.4, color: L.rgb(1, 1, 1) });
     pag.drawLine({ start: { x: d.meio, y: H - d.topoCab }, end: { x: d.meio, y: H - d.fim }, thickness: 0.72, color: preto });
     var tam = 5.7, meioE = (d.x0 + d.meio) / 2, meioD = (d.meio + d.x1) / 2;
-    var cab = function (t, cx, base) { pag.drawText(t, { x: cx - f.widthOfTextAtSize(t, tam) / 2, y: H - base, size: tam, font: f, color: preto }); };
+    var cab = function (t, cx, base) { pag.drawText(t, { x: cx - medir(f, t, tam) / 2, y: H - base, size: tam, font: f, color: preto }); };
     cab("Sem", meioE, 235.6); cab("necess.", meioE, 243.6);
     cab("Sem", meioD, 235.6); cab("ação", meioD, 243.6);
   }
@@ -141,7 +155,7 @@
     pag.drawLine({ start: { x: d.meio, y: H - d.topoCab }, end: { x: d.meio, y: H - d.fim }, thickness: 0.72, color: preto });
     var tam = 6.4, base = H - (d.topoCab + d.fimCab) / 2 - tam * 0.36;
     [["INF", (d.x0 + d.meio) / 2], ["REC", (d.meio + d.x1) / 2]].forEach(function (x) {
-      pag.drawText(x[0], { x: x[1] - f.widthOfTextAtSize(x[0], tam) / 2, y: base, size: tam, font: f, color: preto });
+      pag.drawText(x[0], { x: x[1] - medir(f, x[0], tam) / 2, y: base, size: tam, font: f, color: preto });
     });
   }
 
@@ -207,7 +221,7 @@
       var atual = "";
       txt(item).split(" ").forEach(function (p) {
         var tenta = atual ? atual + " " + p : p;
-        if (!atual || fonte.widthOfTextAtSize(tenta, s) <= larg) atual = tenta;
+        if (!atual || medir(fonte, tenta, s) <= larg) atual = tenta;
         else { linhas.push(atual); atual = p; }
       });
       if (atual) linhas.push(atual);
@@ -220,14 +234,14 @@
     for (; s >= 5; s -= 0.25) {
       max = s <= 6 ? 3 : 2;
       linhas = quebrarObs(fonte, itens, s, larg);
-      if (linhas.length <= max && linhas.every(function (l) { return fonte.widthOfTextAtSize(l, s) <= larg; })) break;
+      if (linhas.length <= max && linhas.every(function (l) { return medir(fonte, l, s) <= larg; })) break;
     }
     if (s < 5) {
       s = 5; max = 3; linhas = quebrarObs(fonte, itens, s, larg);
       if (linhas.length > max) { linhas = linhas.slice(0, max); linhas[max - 1] += "…"; }
       linhas = linhas.map(function (l) {
-        if (fonte.widthOfTextAtSize(l, s) <= larg) return l;
-        while (l.length > 1 && fonte.widthOfTextAtSize(l + "…", s) > larg) l = l.slice(0, -1);
+        if (medir(fonte, l, s) <= larg) return l;
+        while (l.length > 1 && medir(fonte, l + "…", s) > larg) l = l.slice(0, -1);
         return l + "…";
       });
     }
@@ -270,7 +284,7 @@
     }
     function marca(nome) {
       var p = MARCAS[nome], tam = 9;
-      var w = fb.widthOfTextAtSize("X", tam);
+      var w = medir(fb, "X", tam);
       escrever("X", p[0] * K - w / 2, p[1] * K + tam * 0.36, tam, fb);
     }
     var c = folha.cab, t = folha.tot;
@@ -316,7 +330,7 @@
     function celAbs(col, yc, valor, fonte) {
       if (valor === "") return;
       var c2 = ABS.cols[col], tam = 9.5;
-      var w = fonte.widthOfTextAtSize(valor, tam);
+      var w = medir(fonte, valor, tam);
       escrever(valor, (c2[0] + c2[1] / 2) * K - w / 2, yc * K + tam * 0.36, tam, fonte, p2);
     }
     function linhaAbs(e, yc, fonte) {
@@ -364,7 +378,7 @@
     pag.drawText(a.t, { x: vBase, y: u0, size: a.s, font: fonte, color: tinta, rotate: L.degrees(90) });
   }
   function marcaDeitada(L, pag, p, fb, tinta) {
-    var tam = 9, w = fb.widthOfTextAtSize("X", tam);
+    var tam = 9, w = medir(fb, "X", tam);
     pag.drawText("X", { x: p[1] * K + tam * 0.36, y: p[0] * K - w / 2, size: tam, font: fb, color: tinta, rotate: L.degrees(90) });
   }
 
@@ -427,7 +441,7 @@
     var palavras = txt(t).split(" "), linhas = [], atual = "";
     palavras.forEach(function (p) {
       var teste = atual ? atual + " " + p : p;
-      if (fonte.widthOfTextAtSize(teste, tam) <= larg || !atual) atual = teste; else { linhas.push(atual); atual = p; }
+      if (medir(fonte, teste, tam) <= larg || !atual) atual = teste; else { linhas.push(atual); atual = p; }
     });
     if (atual) linhas.push(atual);
     return linhas;
@@ -436,7 +450,7 @@
   function tamCabe(fonte, t, larg, maxLinhas) {
     var tam = 6.3;
     while (tam > 4.2) {
-      var cabe = txt(t).split(" ").every(function (p) { return fonte.widthOfTextAtSize(p, tam) <= larg; });
+      var cabe = txt(t).split(" ").every(function (p) { return medir(fonte, p, tam) <= larg; });
       if (cabe && quebrar(fonte, t, tam, larg).length <= maxLinhas) return tam;
       tam -= 0.2;
     }
@@ -451,7 +465,7 @@
     var hT = 24; ret(x0, topo, larg, hT);
     var ciclo = 150; pag.drawLine({ start: { x: x0 + larg - ciclo, y: topo }, end: { x: x0 + larg - ciclo, y: topo - hT }, thickness: 0.7, color: preto });
     var tit = "MONITORAMENTO POR OVITRAMPA", tt = 12;
-    texto(tit, x0 + (larg - ciclo - fb.widthOfTextAtSize(tit, tt)) / 2, topo - hT / 2 - tt * 0.36, tt, fb);
+    texto(tit, x0 + (larg - ciclo - medir(fb, tit, tt)) / 2, topo - hT / 2 - tt * 0.36, tt, fb);
     texto("CICLO OVT:", x0 + larg - ciclo + 8, topo - hT / 2 - 3.5, 9.5, fb);
     if (grupo.ciclo) texto(grupo.ciclo, x0 + larg - ciclo + 70, topo - hT / 2 - 3.8, 11, fb, tinta);
     else texto("/20____", x0 + larg - 48, topo - hT / 2 - 3.5, 9.5, fb);
@@ -471,22 +485,22 @@
         if (i === 20) { // faixa "ECLOSÃO: QTD. DE LARVAS" sobre as 3 colunas
           ret(ux, y3, 80, hEcl, cinza);
           var e = "ECLOSÃO: QTD. DE LARVAS", te = tamCabe(fb, e, 76, 1);
-          texto(e, ux + (80 - fb.widthOfTextAtSize(e, te)) / 2, y3 - hEcl / 2 - 2.2, te, fb);
+          texto(e, ux + (80 - medir(fb, e, te)) / 2, y3 - hEcl / 2 - 2.2, te, fb);
         }
         ret(ux, y3 - hEcl, w, hc - hEcl, cinza);
         var tE = tamCabe(fb, col[0], w - 3, 4), lsE = quebrar(fb, col[0], tE, w - 3);
-        lsE.forEach(function (l, k) { texto(l, ux + (w - fb.widthOfTextAtSize(l, tE)) / 2, y3 - hEcl - (hc - hEcl) / 2 + (lsE.length / 2 - k - 0.8) * (tE + 0.9), tE, fb); });
+        lsE.forEach(function (l, k) { texto(l, ux + (w - medir(fb, l, tE)) / 2, y3 - hEcl - (hc - hEcl) / 2 + (lsE.length / 2 - k - 0.8) * (tE + 0.9), tE, fb); });
       } else {
         ret(ux, y3, w, hc, cinza);
         if (vertical) {
           var maxV = Math.max(1, Math.floor((w - 4) / 7)), tv = tamCabe(fb, col[0], hc - 12, maxV), lsV = quebrar(fb, col[0], tv, hc - 12);
           lsV.forEach(function (l, k) {
-            var lw = fb.widthOfTextAtSize(l, tv);
+            var lw = medir(fb, l, tv);
             pag.drawText(txt(l), { x: ux + w / 2 + (k - (lsV.length - 1) / 2) * (tv + 0.9) + tv * 0.36, y: y3 - hc / 2 - lw / 2, size: tv, font: fb, color: preto, rotate: L.degrees(90) });
           });
         } else {
           var th = tamCabe(fb, col[0], w - 3, 7), ls = quebrar(fb, col[0], th, w - 3);
-          ls.forEach(function (l, k) { texto(l, ux + (w - fb.widthOfTextAtSize(l, th)) / 2, y3 - hc / 2 + (ls.length / 2 - k - 0.8) * (th + 0.9), th, fb); });
+          ls.forEach(function (l, k) { texto(l, ux + (w - medir(fb, l, th)) / 2, y3 - hc / 2 + (ls.length / 2 - k - 0.8) * (th + 0.9), th, fb); });
         }
       }
       ux += w;
@@ -512,7 +526,7 @@
       var yt = y5 - i * hlg;
       ret(x0, yt, larg, hlg);
       var x = x0 + 4;
-      if (lg[0]) { texto(lg[0], x, yt - hlg / 2 - 2.6, 7.4, fb); x += fb.widthOfTextAtSize(txt(lg[0]), 7.4); }
+      if (lg[0]) { texto(lg[0], x, yt - hlg / 2 - 2.6, 7.4, fb); x += medir(fb, txt(lg[0]), 7.4); }
       var a = ajustar(f, lg[1], 7.4, larg - (x - x0) - 6, 5);
       texto(a.t, x, yt - hlg / 2 - 2.6, a.s, f);
     });
@@ -560,6 +574,204 @@
     return { bytes: bytes, paginas: doc.getPageCount(), monitoramento: nMon };
   }
 
+  /* ================================================================
+     Relatório Técnico de Vigilância Ambiental em Saúde - Arboviroses
+     (A4 retrato, 595,3 × 841 pt; y = distância do topo, medido no PDF)
+     ================================================================ */
+  var RTA = {
+    alt: 841.011,
+    marcas: { bloqueio: [565.15, 32.3], "1746": [565.15, 60.1], pe: [565.15, 86.3], outros: [565.15, 105.1] },
+    sinan: [491, 46.3, 82], chamado: [507, 76.8, 66],
+    // [x 1ª linha, base 1ª linha, largura 1ª linha, x 2ª linha, base 2ª linha, largura 2ª linha]
+    origem: [91, 161, 193, 56, 172.6, 228],
+    imovel: [152, 211.3, 370, 56, 224.3, 466],
+    endereco: [98, 239.3, 424, 56, 250.8, 466],
+    responsavel: [147, 265.6, 375, 56, 277.2, 466],
+    data: [349, 161, 172], territorio: [101, 188.5, 183], quart: [318, 187.5, 204], resp: [56, 759.3, 466],
+    // caixas de texto: [topo, fundo]
+    descricao: [295, 368.5], problemas: [385, 458.5], recomendacoes: [595.5, 674.5], observacoes: [688.5, 736.5],
+    caixaX: 56, caixaLarg: 464,
+    depX: [[84.7, 116.7], [151.5, 184.6], [219.6, 252.7], [287.6, 320.6], [355.6, 388.7], [423.6, 456.6], [491.6, 524.6]],
+    depY: { insp: [475.7, 489.9], elim: [505.8, 520.1], trat: [536, 550.2], pos: [566.1, 580.4] }
+  };
+  var DEP_TIPOS = ["a1", "a2", "b", "c", "d1", "d2", "e"];
+
+  // quebra por palavras respeitando as linhas que a pessoa escreveu (Enter)
+  function quebrarTexto(fonte, t, s, larg) {
+    var linhas = [];
+    String(t == null ? "" : t).split(/\r?\n/).forEach(function (par) {
+      par = txt(par).replace(/\s+/g, " ").trim();
+      if (!par) return;
+      var atual = "";
+      par.split(" ").forEach(function (p) {
+        var tenta = atual ? atual + " " + p : p;
+        if (!atual || medir(fonte, tenta, s) <= larg) atual = tenta;
+        else { linhas.push(atual); atual = p; }
+      });
+      if (atual) linhas.push(atual);
+    });
+    return linhas;
+  }
+  // texto em caixa (várias linhas): começa em 8,5 pt e diminui até caber; no mínimo, corta com "…"
+  function caixaTexto(pag, fonte, t, x, topo, fundo, larg, H, tinta) {
+    if (!t) return;
+    var alt = fundo - topo, s, ls, gap;
+    for (s = 8.5; s >= 6; s -= 0.25) {
+      gap = s * 1.2; ls = quebrarTexto(fonte, t, s, larg);
+      if (ls.length * gap <= alt) break;
+    }
+    if (s < 6) {
+      s = 6; gap = s * 1.2; ls = quebrarTexto(fonte, t, s, larg);
+      var max = Math.floor(alt / gap);
+      if (ls.length > max) { ls = ls.slice(0, max); ls[max - 1] = ajustar(fonte, ls[max - 1] + "…", s, larg, s).t; }
+    }
+    ls.forEach(function (l, k) { pag.drawText(l, { x: x, y: H - topo - s - gap * k, size: s, font: fonte, color: tinta }); });
+  }
+  // campo de até duas linhas: a 1ª ao lado do rótulo, a 2ª embaixo, em toda a largura
+  function campoDuplo(pag, fonte, t, c, H, tinta) {
+    t = txt(String(t || "").replace(/\s+/g, " ").trim());
+    if (!t) return;
+    for (var s = 9; s >= 6.5; s -= 0.25) {
+      if (medir(fonte, t, s) <= c[2]) { pag.drawText(t, { x: c[0], y: H - c[1], size: s, font: fonte, color: tinta }); return; }
+      var pal = t.split(" "), l1 = "";
+      while (pal.length && medir(fonte, l1 ? l1 + " " + pal[0] : pal[0], s) <= c[2]) l1 = l1 ? l1 + " " + pal.shift() : pal.shift();
+      var l2 = pal.join(" ");
+      if (l1 && medir(fonte, l2, s) <= c[5]) {
+        pag.drawText(l1, { x: c[0], y: H - c[1], size: s, font: fonte, color: tinta });
+        pag.drawText(l2, { x: c[3], y: H - c[4], size: s, font: fonte, color: tinta });
+        return;
+      }
+    }
+    var a = ajustar(fonte, t, 6.5, c[5], 6.5);
+    pag.drawText(a.t, { x: c[3], y: H - c[4], size: a.s, font: fonte, color: tinta });
+  }
+  function campoLinha(pag, fonte, t, c, H, tinta, tam) {
+    if (t == null || t === "") return;
+    var a = ajustar(fonte, t, tam || 9, c[2], 6);
+    pag.drawText(a.t, { x: c[0], y: H - c[1], size: a.s, font: fonte, color: tinta });
+  }
+  function desenharRelatorio(L, pag, f, fb, r, tinta) {
+    var H = RTA.alt;
+    (r.origem_tipos || []).forEach(function (k) {
+      var m = RTA.marcas[k]; if (!m) return;
+      var w = medir(fb, "X", 10);
+      pag.drawText("X", { x: m[0] - w / 2, y: H - m[1] - 3.6, size: 10, font: fb, color: tinta });
+    });
+    campoLinha(pag, f, r.sinan, RTA.sinan, H, tinta, 8);
+    campoLinha(pag, f, r.chamado, RTA.chamado, H, tinta, 8);
+    campoDuplo(pag, f, r.origem, RTA.origem, H, tinta);
+    campoLinha(pag, f, r.dataAcao, RTA.data, H, tinta);
+    campoLinha(pag, f, r.territorio, RTA.territorio, H, tinta);
+    campoLinha(pag, f, r.quarteirao, RTA.quart, H, tinta);
+    campoDuplo(pag, f, r.imovel, RTA.imovel, H, tinta);
+    campoDuplo(pag, f, r.endereco, RTA.endereco, H, tinta);
+    campoDuplo(pag, f, r.responsavel, RTA.responsavel, H, tinta);
+    ["descricao", "problemas", "recomendacoes", "observacoes"].forEach(function (k) {
+      caixaTexto(pag, f, r[k], RTA.caixaX, RTA[k][0], RTA[k][1], RTA.caixaLarg, H, tinta);
+    });
+    Object.keys(RTA.depY).forEach(function (lin) {
+      var y = RTA.depY[lin], vals = r[lin] || {};
+      DEP_TIPOS.forEach(function (t, i) {
+        var v = vals[t];
+        if (!Number(v)) return; // só os campos preenchidos
+        var x = RTA.depX[i], a = ajustar(f, String(v), 10, x[1] - x[0] - 3, 6);
+        pag.drawText(a.t, { x: (x[0] + x[1] - a.w) / 2, y: H - (y[0] + y[1]) / 2 - a.s * 0.36, size: a.s, font: f, color: tinta });
+      });
+    });
+    campoLinha(pag, f, r.responsavelInfo, RTA.resp, H, tinta);
+  }
+  // fotos: 4 por página (2 × 2), depois do relatório
+  async function paginasFotos(doc, f, fb, r, fotos) {
+    var W = 595.3, H = 841.0, m = 40, gx = 16, topo = 96;
+    var cw = (W - 2 * m - gx) / 2, ch = (H - topo - m - gx) / 2;
+    for (var i = 0; i < fotos.length; i += 4) {
+      var pag = doc.addPage([W, H]);
+      pag.drawText(txt("Imagens · Relatório Técnico de Vigilância Ambiental em Saúde - Arboviroses"), { x: m, y: H - 52, size: 11.5, font: fb });
+      var sub = ajustar(f, [r.endereco, r.dataAcao ? "Data da ação: " + r.dataAcao : "", r.responsavelInfo].filter(Boolean).join(" · "), 9, W - 2 * m, 6.5);
+      pag.drawText(sub.t, { x: m, y: H - 68, size: sub.s, font: f });
+      for (var k = 0; k < 4 && i + k < fotos.length; k++) {
+        var ft = fotos[i + k], img;
+        try { img = ft.tipo === "png" ? await doc.embedPng(ft.bytes) : await doc.embedJpg(ft.bytes); } catch (e) { continue; }
+        var col = k % 2, lin = Math.floor(k / 2);
+        var x0 = m + col * (cw + gx), y0 = H - topo - lin * (ch + gx) - ch;
+        var esc = Math.min(cw / img.width, ch / img.height), w = img.width * esc, h = img.height * esc;
+        pag.drawImage(img, { x: x0 + (cw - w) / 2, y: y0 + (ch - h) / 2, width: w, height: h });
+      }
+    }
+  }
+  // Relatório técnico preenchido + páginas de fotos (se houver) + FAD-07 do atendimento (frente e verso), em quantas vias pedir
+  async function gerarRelatorio(pacote, opcoes) {
+    opcoes = opcoes || {};
+    if (!pacote || !pacote.rel) throw new Error("Nada para imprimir.");
+    var L = opcoes.lib || await carregarLib();
+    var mRel = await L.PDFDocument.load(opcoes.modeloRelatorio || await carregarModelo("relatorio"));
+    var mRes = await L.PDFDocument.load(opcoes.modeloResumo || await carregarModelo("resumo"));
+    var doc = await L.PDFDocument.create();
+    doc.setTitle(opcoes.titulo || "Relatório técnico - arboviroses");
+    doc.setCreator("Sistema Complexo Urucânia");
+    doc.setProducer("Complexo Urucânia · pdf-lib");
+    var f = await doc.embedFont(L.StandardFonts.Helvetica);
+    var fb = await doc.embedFont(L.StandardFonts.HelveticaBold);
+    var tinta = L.rgb(0.05, 0.16, 0.5);
+    var pr = await doc.copyPages(mRel, [0]);
+    doc.addPage(pr[0]);
+    desenharRelatorio(L, pr[0], f, fb, pacote.rel, tinta);
+    if (pacote.fotos && pacote.fotos.length) await paginasFotos(doc, f, fb, pacote.rel, pacote.fotos);
+    var vias = pacote.fad07 ? (pacote.vias || 2) : 0;
+    for (var v = 0; v < vias; v++) {
+      var pf = await doc.copyPages(mRes, mRes.getPageIndices());
+      pf.forEach(function (p) { doc.addPage(p); });
+      desenharResumo(L, pf, f, fb, pacote.fad07, tinta);
+    }
+    var bytes = await doc.save();
+    return { bytes: bytes, paginas: doc.getPageCount(), fotos: (pacote.fotos || []).length, vias: vias };
+  }
+
+  /* ================================================================
+     Solicitação de férias (A4 retrato, 595,5 × 842 pt; y = distância do topo)
+     ================================================================ */
+  var FER = {
+    alt: 841.98,
+    unidade: [47.3, 164.5, 366], cargo: [422.6, 164.5, 128], nome: [47.3, 198.5, 366], matricula: [422.6, 198.5, 128],
+    marcas: { 1: [148.6, 242.2], 2: [147.2, 262.9], 3: [148.4, 283.6] },
+    // centro do "De", centro do "a", base — por período
+    periodos: [[118.5, 229.7, 365.4], [118.5, 229.7, 400.1], [118.5, 229.7, 434.7]],
+    pa: [374, 496.2, 365.4],
+    data: [277.6, 304.6, 336.6, 574.6]
+  };
+  function desenharFerias(L, pag, f, fb, r, tinta) {
+    var H = FER.alt;
+    function linha(t, c) { var a = ajustar(f, t, 10, c[2], 7); pag.drawText(a.t, { x: c[0], y: H - c[1], size: a.s, font: f, color: tinta }); }
+    function centro(t, x, base, tam) { t = txt(t); var w = medir(f, t, tam); pag.drawText(t, { x: x - w / 2, y: H - base, size: tam, font: f, color: tinta }); }
+    linha(r.unidade, FER.unidade); linha(r.cargo, FER.cargo); linha(r.nome, FER.nome); linha(r.matricula, FER.matricula);
+    var m = FER.marcas[r.parcelas];
+    if (m) { var w = medir(fb, "X", 10); pag.drawText("X", { x: m[0] - w / 2, y: H - m[1] - 3.6, size: 10, font: fb, color: tinta }); }
+    (r.periodos || []).forEach(function (p, i) {
+      var c = FER.periodos[i]; if (!c || !p) return;
+      centro(p[0], c[0], c[2], 10.5); centro(p[1], c[1], c[2], 10.5);
+    });
+    if (r.pa) { centro(r.pa[0], FER.pa[0], FER.pa[2], 10.5); centro(r.pa[1], FER.pa[1], FER.pa[2], 10.5); }
+    if (r.data) {
+      var d = String(r.data).split("/");
+      centro(d[0], FER.data[0], FER.data[3], 10.5); centro(d[1], FER.data[1], FER.data[3], 10.5); centro(d[2], FER.data[2], FER.data[3], 10.5);
+    }
+  }
+  async function gerarFerias(dados, opcoes) {
+    opcoes = opcoes || {};
+    var L = opcoes.lib || await carregarLib();
+    var modelo = await L.PDFDocument.load(opcoes.modelo || await carregarModelo("ferias"));
+    var doc = await L.PDFDocument.create();
+    doc.setTitle(opcoes.titulo || "Solicitação de férias");
+    doc.setCreator("Sistema Complexo Urucânia");
+    doc.setProducer("Complexo Urucânia · pdf-lib");
+    var f = await doc.embedFont(L.StandardFonts.Helvetica);
+    var fb = await doc.embedFont(L.StandardFonts.HelveticaBold);
+    var pags = await doc.copyPages(modelo, [0]);
+    doc.addPage(pags[0]);
+    desenharFerias(L, pags[0], f, fb, dados, L.rgb(0.05, 0.16, 0.5));
+    return doc.save();
+  }
+
   /* ================================================================ */
   async function gerar(tipo, folhas, opcoes) {
     opcoes = opcoes || {};
@@ -586,7 +798,7 @@
     return doc.save();
   }
 
-  var api = { gerar: gerar, gerarOvitrampa: gerarOvitrampa, MODELOS: MODELOS };
+  var api = { gerar: gerar, gerarOvitrampa: gerarOvitrampa, gerarRelatorio: gerarRelatorio, gerarFerias: gerarFerias, MODELOS: MODELOS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.Formularios = api;
 })(typeof window !== "undefined" ? window : globalThis);
