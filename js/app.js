@@ -837,7 +837,7 @@
   function eventoCurto(regs) {
     var rel = regs.length === 1 ? (regs[0].relatorio || {}) : {};
     var t = (rel.origem_tipos || []).map(function (k) { return ORIGEM_NOME[k]; }).join("/");
-    return "Relatório" + (t ? " · " + t : "") + (rel.sinan ? " · Sinan " + rel.sinan : "");
+    return "Relatório" + (t ? " · " + t : "") + (rel.sinan ? " · Sinan " + rel.sinan : "") + (rel.chamado ? " · Chamado " + rel.chamado : "");
   }
   function eventoRelatorio(rel) {
     rel = rel || {};
@@ -1084,7 +1084,8 @@
     if (!window.Formularios || !window.Formularios.gerarRelatorio) throw new Error("O gerador de formulários não carregou. Recarregue a página.");
     ag = agente(l.agente_id) || ag; cl = clinica(ag.clinica_id) || cl;
     var rel = l.relatorio || {}, seg = D.segunda(D.parse(l.data));
-    var folha = montarFolha([l], seg, { ag: ag, cl: cl, sd: [], exp: [], trabalho: "rta" });
+    var expDia = await carregarExpediente(l.agente_id, l.data);
+    var folha = montarFolha([l], seg, { ag: ag, cl: cl, sd: [], exp: expDia ? [expDia] : [], trabalho: "rta" });
     if (!(await perguntarImpressao([{ titulo: "FAD-07 do atendimento (sai em 2 vias)", folha: folha }]))) return;
     var caminhos = await fotosDoRelatorio(l), fotos = [];
     for (var i = 0; i < caminhos.length; i++) {
@@ -1095,7 +1096,8 @@
     var dados = Object.assign({}, rel, {
       dataAcao: D.dma(l.data), territorio: l.territorio || ag.territorio || "", quarteirao: l.quarteirao || "",
       observacoes: l.observacoes || "", insp: depDoLanc(l, "insp_"), trat: depDoLanc(l, "trat_"),
-      responsavelInfo: ag.nome + " · Mat. " + (ag.matricula_exibicao || ag.matricula)
+      responsavelInfo: ag.nome + " · Mat. " + (ag.matricula_exibicao || ag.matricula),
+      evento: folha.cab.nomeEvento
     });
     var nome = "relatorio-tecnico-" + l.data + "-" + nomeArquivoSeguro(ag.nome).toLowerCase();
     var res = await window.Formularios.gerarRelatorio({ rel: dados, fotos: fotos, fad07: folha, vias: 2 }, { titulo: "Relatório técnico " + D.dma(l.data) + " - " + ag.nome });
@@ -1104,7 +1106,7 @@
     abrirModal("PDF pronto",
       "<p><b>Relatório técnico · Arboviroses</b> · " + res.paginas + " páginas</p>" +
       '<p class="small muted" style="margin-top:6px">Na ordem: o relatório preenchido' + (res.fotos ? ", " + (res.fotos > 4 ? "as páginas" : "a página") + " com " + res.fotos + (res.fotos > 1 ? " fotos" : " foto") : "") +
-      " e duas vias do FAD-07 deste atendimento (frente e verso). Mande imprimir em A4, tamanho real (100%).</p>" +
+      " e duas vias do FAD-07 deste atendimento (frente e verso; no verso, o expediente do dia" + (expDia ? "" : " — <b>não informado</b>") + "). Mande imprimir em A4, tamanho real (100%).</p>" +
       '<div class="pdf-pronto"><a class="btn btn--solid" href="' + urlPdf + '" target="_blank" rel="noopener">Abrir PDF</a>' +
       '<a class="btn btn--ghost" href="' + urlPdf + '" download="' + esc(nome) + '.pdf">Baixar</a></div>',
       [{ txt: "Fechar" }]);
@@ -1146,9 +1148,13 @@
         regras.push({ ok: ordem, txt: "Períodos em ordem, um depois do outro, sem se sobrepor" });
       }
     }
-    var paOk = !!(f.pa_ini && f.pa_fim && f.pa_fim >= f.pa_ini), paDias = paOk ? diasEntre(f.pa_ini, f.pa_fim) : 0;
-    regras.push({ ok: paOk && paDias >= 365 && paDias <= 730, txt: "Período aquisitivo (P.A.) com pelo menos 365 dias" + (paOk ? " (agora: " + paDias + " dias)" : "") });
-    regras.push({ ok: paOk && !!f.p1_ini && f.p1_ini > f.pa_fim, txt: "Férias começando depois do fim do P.A." });
+    var paVazio = !f.pa_ini && !f.pa_fim, paOk = !!(f.pa_ini && f.pa_fim && f.pa_fim >= f.pa_ini), paDias = paOk ? diasEntre(f.pa_ini, f.pa_fim) : 0;
+    if (paVazio) regras.push({ ok: true, txt: "Período aquisitivo (P.A.) em branco — é opcional e sai em branco no formulário" });
+    else if (!f.pa_ini || !f.pa_fim) regras.push({ ok: false, txt: "P.A.: preencha as duas datas ou deixe as duas em branco" });
+    else {
+      regras.push({ ok: paOk && paDias >= 365 && paDias <= 730, txt: "Período aquisitivo (P.A.) com pelo menos 365 dias" + (paOk ? " (agora: " + paDias + " dias)" : "") });
+      regras.push({ ok: paOk && !!f.p1_ini && f.p1_ini > f.pa_fim, txt: "Férias começando depois do fim do P.A." });
+    }
     regras.push({ ok: !!f.p1_ini && f.p1_ini > hoje, txt: "Início das férias depois de hoje" });
     regras.push({ ok: !!(f.unidade && f.cargo), txt: "Unidade e cargo preenchidos" });
     if (paOk && paDias > 365 && paDias <= 730) avisos.push("O P.A. tem " + paDias + " dias: mais de 365 só quando houve afastamento que não conta como efetivo exercício. Confira.");
@@ -1179,7 +1185,7 @@
     }
     function item(r, meu) {
       return '<div class="item"><div class="item__info"><b>' + (meu ? "" : esc(r.nome) + " · ") + esc(PARCELAS[r.parcelas]) + " · " + esc(textoPeriodos(r)) + "</b>" +
-        "<span>P.A. " + D.dma(r.pa_ini) + " a " + D.dma(r.pa_fim) + " · " + esc(r.unidade) + " · pedido em " + D.dma(r.data_pedido) + "</span></div>" +
+        "<span>P.A. " + (r.pa_ini ? D.dma(r.pa_ini) + " a " + D.dma(r.pa_fim) : "em branco") + " · " + esc(r.unidade) + " · pedido em " + D.dma(r.data_pedido) + "</span></div>" +
         '<div class="item__acoes"><button class="mini-btn mini-btn--forte" type="button" data-fer-imp="' + r.id + '">Imprimir</button>' +
         (meu ? '<button class="mini-btn" type="button" data-fer-ed="' + r.id + '">Editar</button><button class="mini-btn" type="button" data-fer-del="' + r.id + '">Apagar</button>' : "") + "</div></div>";
     }
@@ -1217,7 +1223,7 @@
       '<label class="campo"><span>Nome</span><input class="inp inp--fixo" value="' + esc(eu.nome) + '" readonly tabindex="-1"></label>' +
       '<label class="campo"><span>Matrícula</span><input class="inp inp--fixo" value="' + esc(eu.matricula) + '" readonly tabindex="-1"></label>' +
       "</div></section>" +
-      '<section class="card"><h2>Período aquisitivo (P.A.)</h2><p class="small muted" style="margin:-4px 0 10px">São os 365 dias de efetivo exercício que dão direito a estas férias. Ao escolher o início, o fim é preenchido (início + 364 dias); se houve afastamento que não conta, ajuste o fim. Confira no contracheque ou com o setor de pessoal.</p><div class="grade-campos">' +
+      '<section class="card"><h2>Período aquisitivo (P.A.) · opcional</h2><p class="small muted" style="margin:-4px 0 10px">São os 365 dias de efetivo exercício que dão direito a estas férias. <b>Pode deixar em branco</b>: sai em branco no formulário. Se preencher, ao escolher o início o fim é preenchido (início + 364 dias); se houve afastamento que não conta, ajuste o fim.</p><div class="grade-campos">' +
       data("ferPaI", v.pa_ini, "P.A. de") + data("ferPaF", v.pa_fim, "P.A. até") + "</div></section>" +
       '<section class="card"><h2>Período de férias</h2><div class="checks checks--3" role="radiogroup" aria-label="Período de férias">' +
       [1, 2, 3].map(function (k) { return '<label class="check"><input type="radio" name="ferParc" value="' + k + '"' + (String(v.parcelas) === String(k) ? " checked" : "") + "> " + PARCELAS[k] + "</label>"; }).join("") + "</div>" +
@@ -1298,7 +1304,7 @@
     var periodos = [];
     for (var k = 1; k <= r.parcelas; k++) periodos.push([D.dma(r["p" + k + "_ini"]), D.dma(r["p" + k + "_fim"])]);
     var bytes = await window.Formularios.gerarFerias({ unidade: r.unidade, cargo: r.cargo, nome: r.nome, matricula: r.matricula, parcelas: r.parcelas,
-      periodos: periodos, pa: [D.dma(r.pa_ini), D.dma(r.pa_fim)], data: dataCampo ? D.dma(dataCampo) : "" }, { titulo: "Solicitação de férias - " + r.nome });
+      periodos: periodos, pa: r.pa_ini && r.pa_fim ? [D.dma(r.pa_ini), D.dma(r.pa_fim)] : null, data: dataCampo ? D.dma(dataCampo) : "" }, { titulo: "Solicitação de férias - " + r.nome });
     if (urlPdf) URL.revokeObjectURL(urlPdf);
     urlPdf = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
     var nome = "solicitacao-ferias-" + nomeArquivoSeguro(r.nome).toLowerCase();
@@ -1387,7 +1393,8 @@
 
     if (comModalidade) {
       html += '<section class="card"><h2>Modalidade</h2><input type="hidden" data-t="acao" value="' + esc(v.acao || "") + '">' +
-        '<div class="mods" role="radiogroup" aria-label="Modalidade">' + Object.keys(ACOES).map(function (k) {
+        (ehRta ? '<p class="small muted" style="margin:-4px 0 8px">No relatório técnico, a modalidade é Rotina de tratamento ou PVE.</p>' : "") +
+        '<div class="mods" role="radiogroup" aria-label="Modalidade">' + (ehRta ? ["RT", "PVE"] : Object.keys(ACOES)).map(function (k) {
           return '<button type="button" class="mod' + (v.acao === k ? " is-on" : "") + '" data-mod="' + k + '" role="radio" aria-checked="' + (v.acao === k) + '">' + esc(ACOES_CURTO[k]) + "</button>";
         }).join("") + "</div></section>";
     }
@@ -1470,8 +1477,10 @@
       (ehRta ? '<label class="campo"><span>Eliminados (soma da tabela)</span><input class="inp inp--num inp--fixo" data-f="eliminados" readonly tabindex="-1" value="' + (v.eliminados ? esc(v.eliminados) : "") + '"></label>' : n("eliminados", "Eliminados")) +
       n("vedados", "Vedados") +
       n("dificil_caixa", "Difícil acesso · caixa") + n("dificil_outros", "Difícil acesso · outros") +
-      n("sem_necessidade", "Sem necessidade") + auto("oSemAcao", "Sem ação") +
-      '</div><p class="small muted" style="margin-top:8px">Sem ação = inspecionados − tratados − eliminados − vedados − sem necessidade.</p></section>';
+      (ehRta ? '<label class="campo"><span>Sem necessidade (calculado)</span><input class="inp inp--num inp--fixo" data-f="sem_necessidade" readonly tabindex="-1" value="' + (v.sem_necessidade ? esc(v.sem_necessidade) : "") + '"></label>'
+             : n("sem_necessidade", "Sem necessidade")) + auto("oSemAcao", "Sem ação") +
+      '</div><p class="small muted" style="margin-top:8px">' + (ehRta ? "No relatório técnico, <b>Sem necessidade</b> é calculado: inspecionados − tratados − eliminados − vedados."
+             : "Sem ação = inspecionados − tratados − eliminados − vedados − sem necessidade.") + "</p></section>";
     html += "</div>"; // blocoTrat
     html += "</div>"; // blocoFad1
 
@@ -1498,10 +1507,19 @@
       return o;
     }
     function somarRelatorio() {
-      var se = 0, sp = 0;
+      var se = 0, sp = 0, insp = 0, trat = 0;
       $$("#fFad1 [data-rel-elim]").forEach(function (el) { se += num(el.value); });
-      $$("#fFad1 [data-rel-pos]").forEach(function (el) { sp += num(el.value); });
+      // amostra positiva só onde houve depósito inspecionado daquele tipo
+      $$("#fFad1 [data-rel-pos]").forEach(function (el) {
+        var ni = num($('#fFad1 [data-f="insp_' + el.dataset.relPos + '"]').value);
+        el.disabled = !ni; if (!ni) el.value = "";
+        el.placeholder = ni ? "" : "—";
+        sp += num(el.value);
+      });
+      TIPOS_DEP.forEach(function (t2) { insp += num($('#fFad1 [data-f="insp_' + t2 + '"]').value); trat += num($('#fFad1 [data-f="trat_' + t2 + '"]').value); });
       var fe = $('#fFad1 [data-f="eliminados"]'); if (fe) fe.value = se ? String(se) : "";
+      var sn = Math.max(0, insp - trat - se - num($('#fFad1 [data-f="vedados"]').value));
+      var fs = $('#fFad1 [data-f="sem_necessidade"]'); if (fs) fs.value = sn ? String(sn) : "";
       if ($("#oElimTot")) $("#oElimTot").textContent = se;
       if ($("#oPosTot")) $("#oPosTot").textContent = sp;
     }
@@ -1769,7 +1787,7 @@
       var erro = null;
       var ehOvt = modalidade() === "OVT";
       if (comModalidade && !modalidade()) {
-        toast("Escolha a modalidade: Rotina, LI, PVE, Ovitrampa ou EDL.", "erro");
+        toast(ehRta ? "Escolha a modalidade: Rotina ou PVE." : "Escolha a modalidade: Rotina, LI, PVE, Ovitrampa ou EDL.", "erro");
         $(".mods").scrollIntoView({ block: "center", behavior: "smooth" });
         return;
       }
@@ -2533,7 +2551,10 @@
   function filtrarTrabalho(ds, trab) {
     var t = TRABALHOS[trab] || TRABALHOS.semana;
     if (!t.f) return ds;
-    return { regs: ds.regs.filter(t.f), sd: ds.sd, exp: [], trabalho: trab };
+    var regs = ds.regs.filter(t.f), exp = [];
+    // relatório técnico: o verso do FAD-07 leva o expediente dos dias de atendimento
+    if (trab === "rta") { var dias = regs.map(function (r) { return r.data; }); exp = (ds.exp || []).filter(function (e) { return dias.indexOf(e.data) >= 0; }); }
+    return { regs: regs, sd: ds.sd, exp: exp, trabalho: trab };
   }
   function nomeArquivo(tipo, seg, quem, trab) {
     var se = D.se(seg), t = TRABALHOS[trab] || TRABALHOS.semana;
@@ -2558,6 +2579,7 @@
       "<p><b>" + esc(NOMES_FORM[tipo]) + "</b>" + (trab && trab !== "semana" ? " · " + esc(TRABALHOS[trab].nome) : "") + " · " + nf + (nf > 1 ? " folhas" : " folha") + "</p>" +
       '<p class="small muted" style="margin-top:6px">Abra o PDF e mande imprimir em A4, tamanho real (100%).' +
       (trab === "OVT" && tipo === "resumo" ? " Sai um FAD-07 para cada ovitrampa, só com os dados dela; no absenteísmo (página 2), o dia da ação sai com Programado 1,0 · Trabalhado 1,0 · Outros 0,0." :
+       trab === "rta" ? " Só entram os relatórios técnicos; no absenteísmo (página 2) sai o expediente dos dias de atendimento." :
        trab && trab !== "semana" ? " Só entram os lançamentos de " + esc(TRABALHOS[trab].nome) + "; o absenteísmo sai só na semana inteira." :
        tipo === "resumo" ? " Na página 2 sai o absenteísmo (programado, trabalhado, outros e total); laboratório e larvicida ficam para preencher à mão." : " No absenteísmo saem programado, trabalhado, outros e total; as outras colunas ficam para preencher à mão.") + "</p>" +
       '<div class="pdf-pronto"><a class="btn btn--solid" href="' + urlPdf + '" target="_blank" rel="noopener">Abrir PDF</a>' +

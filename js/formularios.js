@@ -282,6 +282,25 @@
       var vBase = (r[1] + r[3] / 2) * K + a.s * 0.36;
       escrever(a.t, u0, vBase, a.s, fonte);
     }
+    // célula que aceita duas linhas quando o texto não cabe em uma (ex.: Nome do evento com nº do Sinan e do chamado)
+    function celDuasLinhas(nome, valor, tam) {
+      var r = RES[nome];
+      if (!r || valor == null || valor === "") return;
+      var t = txt(valor), largura = r[2] * K - 5, s;
+      if (medir(f, t, 7) <= largura) { cel(nome, t, tam); return; }
+      var pal = t.split(" "), melhor = null;
+      for (s = 7; s >= 4.5 && !melhor; s -= 0.25) {
+        for (var i = 1; i < pal.length; i++) {
+          var l1 = pal.slice(0, i).join(" "), l2 = pal.slice(i).join(" ");
+          if (medir(f, l1, s) <= largura && medir(f, l2, s) <= largura) { melhor = [l1, l2, s]; break; }
+        }
+      }
+      if (!melhor) { cel(nome, t, tam); return; }
+      var meio = (r[1] + r[3] / 2) * K, gap = melhor[2] * 1.12;
+      [melhor[0], melhor[1]].forEach(function (l, k) {
+        escrever(l, r[0] * K + 3, meio + (k === 0 ? -gap / 2 : gap / 2) + melhor[2] * 0.36, melhor[2], f);
+      });
+    }
     function marca(nome) {
       var p = MARCAS[nome], tam = 9;
       var w = medir(fb, "X", tam);
@@ -295,7 +314,7 @@
     if (c.concluido === true) marca("concSim"); else if (c.concluido === false) marca("concNao");
     cel("tpPve", c.tpPve, 8.5); cel("codigo", c.codigo, 8.5); cel("visita", c.visita, 8.5); cel("mes", c.mes, 8.5);
     cel("tpAcao", c.tpAcao, 8.5); if (c.principal) cel("principal", "X", 10, fb); if (c.apoio) cel("apoio", "X", 10, fb);
-    cel("nomeEvento", c.nomeEvento, 8.5); cel("amostras", c.amostras || "", 9.5, fb); cel("qtNotif", c.qtNotif || "");
+    celDuasLinhas("nomeEvento", c.nomeEvento, 8.5); cel("amostras", c.amostras || "", 9.5, fb); cel("qtNotif", c.qtNotif || "");
 
     cel("R", n(t.res_residencia || 0)); cel("C", n(t.res_comercio || 0)); cel("TB", n(t.res_tb || 0)); cel("O", n(t.res_outros || 0));
     cel("resTotal", n(t.res_total || 0), 9.5, fb); cel("inspecionados", n(t.res_total || 0), 9.5, fb);
@@ -689,6 +708,7 @@
       pag.drawText(txt("Imagens · Relatório Técnico de Vigilância Ambiental em Saúde - Arboviroses"), { x: m, y: H - 52, size: 11.5, font: fb });
       var sub = ajustar(f, [r.endereco, r.dataAcao ? "Data da ação: " + r.dataAcao : "", r.responsavelInfo].filter(Boolean).join(" · "), 9, W - 2 * m, 6.5);
       pag.drawText(sub.t, { x: m, y: H - 68, size: sub.s, font: f });
+      if (r.evento) { var ev = ajustar(fb, r.evento, 9, W - 2 * m, 6.5); pag.drawText(ev.t, { x: m, y: H - 82, size: ev.s, font: fb }); }
       for (var k = 0; k < 4 && i + k < fotos.length; k++) {
         var ft = fotos[i + k], img;
         try { img = ft.tipo === "png" ? await doc.embedPng(ft.bytes) : await doc.embedJpg(ft.bytes); } catch (e) { continue; }
