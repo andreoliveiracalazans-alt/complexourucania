@@ -1115,6 +1115,8 @@
   /* ---------------- Requerimento de férias ---------------- */
   // Lei nº 94/1979, art. 78, com a redação da Lei Complementar nº 276/2024 (regulamentada pelo Decreto Rio nº 56.019/2025)
   var PARCELAS = { 1: "30 dias", 2: "2 períodos", 3: "3 períodos" };
+  // na Solicitação de férias a matrícula vai com "10/" na frente (ex.: 10/231041-5)
+  function matFerias(m) { m = String(m || "").trim(); return !m || /^10\//.test(m) ? m : "10/" + m; }
   function diasEntre(a, b) { return Math.round((D.parse(b) - D.parse(a)) / 864e5) + 1; }
   function htmlRegrasFerias() {
     return '<details class="card regras-ferias" open><summary><b>Como funciona (legislação vigente)</b></summary><ul class="regras">' +
@@ -1212,16 +1214,16 @@
     });
   }
   function formFerias(eu, reg) {
-    var v = Object.assign({ unidade: eu.unidade || "", cargo: eu.agente_id ? "Agente de Combate às Endemias" : "", parcelas: "" }, reg || {});
+    var v = Object.assign({ unidade: eu.unidade || "", cargo: eu.agente_id ? "Auxiliar de Controle de Endemias" : "", parcelas: "" }, reg || {});
     function data(id, val, rot) { return '<label class="campo"><span>' + rot + '</span><input class="inp" type="date" id="' + id + '" value="' + esc(val || "") + '"></label>'; }
-    var html = cabecalho("Férias", reg ? "Editar requerimento" : "Novo requerimento de férias", esc(eu.nome) + " · Mat. " + esc(eu.matricula)) +
+    var html = cabecalho("Férias", reg ? "Editar requerimento" : "Novo requerimento de férias", esc(eu.nome) + " · Mat. " + esc(matFerias(eu.matricula))) +
       htmlRegrasFerias() +
       '<form id="fFer" class="fad1" novalidate>' +
       '<section class="card"><h2>Servidor</h2><div class="grade-campos">' +
       '<label class="campo campo--largo"><span>Unidade</span><input class="inp" id="ferUn" maxlength="80" value="' + esc(v.unidade) + '"></label>' +
       '<label class="campo"><span>Cargo</span><input class="inp" id="ferCargo" maxlength="40" value="' + esc(v.cargo) + '"></label>' +
       '<label class="campo"><span>Nome</span><input class="inp inp--fixo" value="' + esc(eu.nome) + '" readonly tabindex="-1"></label>' +
-      '<label class="campo"><span>Matrícula</span><input class="inp inp--fixo" value="' + esc(eu.matricula) + '" readonly tabindex="-1"></label>' +
+      '<label class="campo"><span>Matrícula</span><input class="inp inp--fixo" value="' + esc(matFerias(eu.matricula)) + '" readonly tabindex="-1"></label>' +
       "</div></section>" +
       '<section class="card"><h2>Período aquisitivo (P.A.) · opcional</h2><p class="small muted" style="margin:-4px 0 10px">São os 365 dias de efetivo exercício que dão direito a estas férias. <b>Pode deixar em branco</b>: sai em branco no formulário. Se preencher, ao escolher o início o fim é preenchido (início + 364 dias); se houve afastamento que não conta, ajuste o fim.</p><div class="grade-campos">' +
       data("ferPaI", v.pa_ini, "P.A. de") + data("ferPaF", v.pa_fim, "P.A. até") + "</div></section>" +
@@ -1303,7 +1305,7 @@
     if (dataCampo === null) return;
     var periodos = [];
     for (var k = 1; k <= r.parcelas; k++) periodos.push([D.dma(r["p" + k + "_ini"]), D.dma(r["p" + k + "_fim"])]);
-    var bytes = await window.Formularios.gerarFerias({ unidade: r.unidade, cargo: r.cargo, nome: r.nome, matricula: r.matricula, parcelas: r.parcelas,
+    var bytes = await window.Formularios.gerarFerias({ unidade: r.unidade, cargo: r.cargo, nome: r.nome, matricula: matFerias(r.matricula), parcelas: r.parcelas,
       periodos: periodos, pa: r.pa_ini && r.pa_fim ? [D.dma(r.pa_ini), D.dma(r.pa_fim)] : null, data: dataCampo ? D.dma(dataCampo) : "" }, { titulo: "Solicitação de férias - " + r.nome });
     if (urlPdf) URL.revokeObjectURL(urlPdf);
     urlPdf = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
